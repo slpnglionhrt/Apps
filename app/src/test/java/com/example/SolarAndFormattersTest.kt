@@ -107,12 +107,18 @@ class SolarAndFormattersTest {
             chargingSpeedLabel = "Fast",
             estimatedRemainingMillis = 28 * 60_000L,
             estimatedCompletionMillis = completion,
-            healthLabel = "Good"
+            healthLabel = "Good",
+            estimatedScreenTimeMillis = (6 * 60 + 15) * 60_000L,
+            screenOnDrainMa = 550
         )
 
         val detail = TelemetryFormatters.formatChargingDetails(battery, use24h = true, timeZone = tz)
         assertEquals("18.5W Fast · Full ~28m (16:24)", detail)
-        assertEquals("⚡ Battery 78% 95°F", TelemetryFormatters.formatBatteryHeadline(battery, TempUnit.FAHRENHEIT))
+        assertEquals("⚡ Battery 78% (~6h 15m SoT) 95°F", TelemetryFormatters.formatBatteryHeadline(battery, TempUnit.FAHRENHEIT))
+        assertEquals("~6h 15m", TelemetryFormatters.formatScreenTime((6 * 60 + 15) * 60_000L))
+        assertEquals("~45m", TelemetryFormatters.formatScreenTime(45 * 60_000L))
+        assertEquals("~3h", TelemetryFormatters.formatScreenTime(3 * 60 * 60_000L))
+        assertNull(TelemetryFormatters.formatScreenTime(null))
     }
 
     @Test
@@ -130,10 +136,12 @@ class SolarAndFormattersTest {
             chargingSpeedLabel = "Discharging",
             estimatedRemainingMillis = null,
             estimatedCompletionMillis = null,
-            healthLabel = "Good"
+            healthLabel = "Good",
+            estimatedScreenTimeMillis = (5 * 60 + 40) * 60_000L
         )
         assertNull(TelemetryFormatters.formatChargingDetails(battery))
-        assertEquals("Battery 78% 35.0°C", TelemetryFormatters.formatBatteryHeadline(battery, TempUnit.CELSIUS))
+        assertEquals("Battery 78% (~5h 40m SoT) 35.0°C", TelemetryFormatters.formatBatteryHeadline(battery, TempUnit.CELSIUS))
+        assertEquals("Battery 78% 35.0°C", TelemetryFormatters.formatBatteryHeadline(battery.copy(estimatedScreenTimeMillis = null), TempUnit.CELSIUS))
     }
 
     @Test

@@ -15,6 +15,7 @@ import android.location.LocationManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -308,7 +309,7 @@ class TelemetryReader(
         )
     }
 
-    fun readBattery(nowMillis: Long = System.currentTimeMillis()): BatteryTelemetry {
+    suspend fun readBattery(nowMillis: Long = System.currentTimeMillis()): BatteryTelemetry {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
@@ -356,17 +357,9 @@ class TelemetryReader(
         val rawAvgMicroA = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
             ?: Int.MIN_VALUE
 
-        val validMicroA = when {
-            rawCurrentMicroA != Int.MIN_VALUE && rawCurrentMicroA != 0 -> rawCurrentMicroA
-            rawAvgMicroA != Int.MIN_VALUE && rawAvgMicroA != 0 -> rawAvgMicroA
-            else -> null
-        }
-
-        // Normalize microamperes vs milliamperes (most modern Android devices report µA; a few report mA)
-        val currentMa: Int? = validMicroA?.let { raw ->
-            val absVal = abs(raw)
-            if (absVal > 10_000) absVal / 1000 else absVal
-        }
+        val nowMa = normalizeCurrentMa(rawCurrentMicroA)
+        val avgMa = normalizeCurrentMa(rawAvgMicroA)
+        val currentMa: Int? = nowMa ?: avgMa
 
         val watts: Double? = if (isCharging && currentMa != null && currentMa > 0 && voltageV > 0f) {
             (currentMa.toDouble() * voltageV.toDouble()) / 1000.0
@@ -387,6 +380,15 @@ class TelemetryReader(
             else -> "Charging"
         }
 
+        val chargeCounterRaw = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+            ?: Int.MIN_VALUE
+        val remainingMah: Double? = when {
+            chargeCounterRaw > 20_000 -> chargeCounterRaw / 1000.0
+            chargeCounterRaw in 1..20_000 -> chargeCounterRaw.toDouble()
+            percent > 0 -> DEFAULT_BATTERY_CAPACITY_MAH * (percent / 100.0)
+            else -> null
+        }
+
         var remainingMillis: Long? = null
         if (isCharging && !isFull && batteryManager != null) {
             // 1. Android 9+ system charge-time-remaining estimator
@@ -398,17 +400,15 @@ class TelemetryReader(
             }
             // 2. Hardware Charge Counter + Current Draw fallback estimation
             if (remainingMillis == null && currentMa != null && currentMa > 50 && percent in 1..99) {
-                val chargeCounterUah = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
-                val remainingMah = if (chargeCounterUah > 0) {
-                    val currentMah = chargeCounterUah / 1000.0
+                val toFullMah = if (chargeCounterRaw > 20_000) {
+                    val currentMah = chargeCounterRaw / 1000.0
                     val fullCapacityMah = currentMah / (percent / 100.0)
                     (fullCapacityMah - currentMah).coerceAtLeast(0.0)
                 } else {
-                    // Conservative fallback capacity estimate (4500 mAh) when charge counter is unavailable
-                    4500.0 * ((100 - percent) / 100.0)
+                    DEFAULT_BATTERY_CAPACITY_MAH * ((100 - percent) / 100.0)
                 }
                 // Account for CC-CV taper above 80% (~1.18x factor)
-                val hoursRemaining = (remainingMah / currentMa.toDouble()) * 1.18
+                val hoursRemaining = (toFullMah / currentMa.toDouble()) * 1.18
                 val estMs = (hoursRemaining * 3_600_000.0).toLong()
                 if (estMs in 60_000L..(24L * 3_600_000L)) {
                     remainingMillis = estMs
@@ -417,6 +417,44 @@ class TelemetryReader(
         }
 
         val completionMillis = remainingMillis?.let { nowMillis + it }
+
+        // Estimate remaining active screen-on time (SoT) using hardware charge counter + smoothed active draw
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val isScreenOn = powerManager?.isInteractive ?: true
+        val cachedDrain = configRepository.getCachedScreenDrain()
+        val validCachedDrain = cachedDrain.drainMa?.takeIf { it in MIN_SCREEN_DRAIN_MA..MAX_SCREEN_DRAIN_MA }
+
+        val activeSampleMa = if (!isCharging && isScreenOn) {
+            when {
+                avgMa != null && avgMa in 120..2500 -> avgMa.toDouble()
+                nowMa != null && nowMa in 120..2500 -> nowMa.toDouble()
+                else -> null
+            }
+        } else {
+            null
+        }
+
+        val effectiveDrainMa: Double = if (activeSampleMa != null) {
+            val blended = if (validCachedDrain != null) {
+                (0.25 * activeSampleMa + 0.75 * validCachedDrain)
+            } else {
+                (0.70 * activeSampleMa + 0.30 * BASELINE_SCREEN_DRAIN_MA)
+            }.coerceIn(MIN_SCREEN_DRAIN_MA, MAX_SCREEN_DRAIN_MA)
+
+            if (nowMillis - cachedDrain.updatedAtMillis >= DRAIN_PERSIST_INTERVAL_MS) {
+                configRepository.saveCachedScreenDrain(blended, nowMillis)
+            }
+            blended
+        } else {
+            validCachedDrain ?: BASELINE_SCREEN_DRAIN_MA
+        }
+
+        val estimatedScreenTimeMillis: Long? = if (percent > 0 && remainingMah != null && remainingMah > 0.0) {
+            val hours = remainingMah / effectiveDrainMa
+            (hours * 3_600_000.0).toLong().coerceIn(60_000L, 48L * 3_600_000L)
+        } else {
+            null
+        }
 
         return BatteryTelemetry(
             percent = percent,
@@ -431,8 +469,24 @@ class TelemetryReader(
             chargingSpeedLabel = chargingSpeedLabel,
             estimatedRemainingMillis = remainingMillis,
             estimatedCompletionMillis = completionMillis,
-            healthLabel = healthLabel
+            healthLabel = healthLabel,
+            estimatedScreenTimeMillis = estimatedScreenTimeMillis,
+            screenOnDrainMa = effectiveDrainMa.roundToInt()
         )
+    }
+
+    private fun normalizeCurrentMa(raw: Int): Int? {
+        if (raw == Int.MIN_VALUE || raw == 0) return null
+        val absVal = abs(raw)
+        return if (absVal > 10_000) absVal / 1000 else absVal
+    }
+
+    private companion object {
+        const val DEFAULT_BATTERY_CAPACITY_MAH = 4500.0
+        const val BASELINE_SCREEN_DRAIN_MA = 550.0
+        const val MIN_SCREEN_DRAIN_MA = 160.0
+        const val MAX_SCREEN_DRAIN_MA = 2400.0
+        const val DRAIN_PERSIST_INTERVAL_MS = 30_000L
     }
 
     fun readMemory(): MemoryTelemetry {

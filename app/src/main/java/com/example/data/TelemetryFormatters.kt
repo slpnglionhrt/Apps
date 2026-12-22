@@ -65,10 +65,23 @@ object TelemetryFormatters {
         }
     }
 
+    fun formatScreenTime(screenTimeMillis: Long?): String? {
+        if (screenTimeMillis == null || screenTimeMillis <= 0L) return null
+        val totalMinutes = ((screenTimeMillis + 30_000L) / 60_000L).coerceAtLeast(1L)
+        val hours = totalMinutes / 60
+        val mins = totalMinutes % 60
+        return when {
+            hours > 0 && mins > 0 -> "~${hours}h ${mins}m"
+            hours > 0 -> "~${hours}h"
+            else -> "~${mins}m"
+        }
+    }
+
     fun formatBatteryHeadline(battery: BatteryTelemetry, unit: TempUnit): String {
         val tempStr = formatTemperature(battery, unit)
         val prefix = if (battery.isCharging) "⚡ " else ""
-        return "${prefix}Battery ${battery.percent}% $tempStr"
+        val screenTimePart = formatScreenTime(battery.estimatedScreenTimeMillis)?.let { " ($it SoT)" } ?: ""
+        return "${prefix}Battery ${battery.percent}%$screenTimePart $tempStr"
     }
 
     fun formatChargingDetails(

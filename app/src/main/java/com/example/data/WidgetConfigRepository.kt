@@ -30,6 +30,11 @@ data class CachedLocation(
     val updatedAtMillis: Long
 )
 
+data class CachedScreenDrain(
+    val drainMa: Double?,
+    val updatedAtMillis: Long
+)
+
 class WidgetConfigRepository(private val context: Context) {
 
     private object Keys {
@@ -56,6 +61,8 @@ class WidgetConfigRepository(private val context: Context) {
         val CACHED_LAT = doublePreferencesKey("cached_lat")
         val CACHED_LON = doublePreferencesKey("cached_lon")
         val CACHED_UPDATED_AT = longPreferencesKey("cached_updated_at")
+        val SCREEN_DRAIN_MA = doublePreferencesKey("screen_drain_ma")
+        val SCREEN_DRAIN_UPDATED_AT = longPreferencesKey("screen_drain_updated_at")
     }
 
     val configFlow: Flow<WidgetConfig> = context.auraHudDataStore.data.map { prefs ->
@@ -123,6 +130,24 @@ class WidgetConfigRepository(private val context: Context) {
             latitude = prefs[Keys.CACHED_LAT],
             longitude = prefs[Keys.CACHED_LON],
             updatedAtMillis = prefs[Keys.CACHED_UPDATED_AT] ?: 0L
+        )
+    }
+
+    suspend fun saveCachedScreenDrain(
+        drainMa: Double,
+        updatedAtMillis: Long = System.currentTimeMillis()
+    ) {
+        context.auraHudDataStore.edit { prefs ->
+            prefs[Keys.SCREEN_DRAIN_MA] = drainMa
+            prefs[Keys.SCREEN_DRAIN_UPDATED_AT] = updatedAtMillis
+        }
+    }
+
+    suspend fun getCachedScreenDrain(): CachedScreenDrain {
+        val prefs = context.auraHudDataStore.data.first()
+        return CachedScreenDrain(
+            drainMa = prefs[Keys.SCREEN_DRAIN_MA],
+            updatedAtMillis = prefs[Keys.SCREEN_DRAIN_UPDATED_AT] ?: 0L
         )
     }
 

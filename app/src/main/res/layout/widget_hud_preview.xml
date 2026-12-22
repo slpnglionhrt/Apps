@@ -120,7 +120,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif"
             android:maxLines="1"
-            android:text="⚡ Battery 78% 95°F"
+            android:text="⚡ Battery 78% (~6h 15m SoT) 95°F"
             android:textColor="#FFFFFFFF"
             android:textSize="13sp" />
 

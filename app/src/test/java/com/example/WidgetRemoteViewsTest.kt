@@ -74,7 +74,9 @@ class WidgetRemoteViewsTest {
                 chargingSpeedLabel = "Fast",
                 estimatedRemainingMillis = 28 * 60_000L,
                 estimatedCompletionMillis = 1_700_001_680_000L,
-                healthLabel = "Good"
+                healthLabel = "Good",
+                estimatedScreenTimeMillis = (6 * 60 + 15) * 60_000L,
+                screenOnDrainMa = 550
             ),
             memory = MemoryTelemetry(
                 totalBytes = 12L * gb,
@@ -139,7 +141,7 @@ class WidgetRemoteViewsTest {
             // Default order: Alarm -> Uptime -> Battery -> Charging detail -> Storage -> RAM
             assertEquals("Alarm Not Set", slots[0].text.toString())
             assertEquals("UT: 0d 00h 03m", slots[1].text.toString())
-            assertEquals("⚡ Battery 78% 95°F", slots[2].text.toString())
+            assertEquals("⚡ Battery 78% (~6h 15m SoT) 95°F", slots[2].text.toString())
             assertTrue("Charging detail should follow Battery", slots[3].text.toString().startsWith("18.5W Fast"))
             assertEquals("SD: 346.0GB free / 473.0GB", slots[4].text.toString())
             val expectedRam = if (isCompact) "Mem: 6.0G used / 6.0G free" else "RAM: 6.0/12.0GB (6.0GB free)"
@@ -193,7 +195,7 @@ class WidgetRemoteViewsTest {
         val slots = WidgetUpdater.STAT_SLOT_IDS.map { inflated.findViewById<TextView>(it) }
 
         assertEquals("RAM: 6.0/12.0GB (6.0GB free)", slots[0].text.toString())
-        assertEquals("⚡ Battery 78% 95°F", slots[1].text.toString())
+        assertEquals("⚡ Battery 78% (~6h 15m SoT) 95°F", slots[1].text.toString())
         assertTrue("Charging detail must stay directly beneath Battery", slots[2].text.toString().startsWith("18.5W Fast"))
         assertEquals("SD: 346.0GB free / 473.0GB", slots[3].text.toString())
         assertEquals("Alarm Not Set", slots[4].text.toString())

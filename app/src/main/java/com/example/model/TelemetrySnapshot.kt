@@ -50,7 +50,9 @@ data class BatteryTelemetry(
     val chargingSpeedLabel: String,
     val estimatedRemainingMillis: Long?,
     val estimatedCompletionMillis: Long?,
-    val healthLabel: String
+    val healthLabel: String,
+    val estimatedScreenTimeMillis: Long? = null,
+    val screenOnDrainMa: Int? = null
 )
 
 data class MemoryTelemetry(

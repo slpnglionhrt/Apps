@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.rounded.Bolt
@@ -456,6 +457,11 @@ fun BatteryChargingCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 MetricKeyValueRow(
+                    icon = Icons.Outlined.Smartphone,
+                    label = "Est. Screen Time",
+                    value = TelemetryFormatters.formatScreenTime(battery.estimatedScreenTimeMillis)?.let { "$it SoT" } ?: "--"
+                )
+                MetricKeyValueRow(
                     icon = Icons.Outlined.Thermostat,
                     label = "Temperature",
                     value = TelemetryFormatters.formatTemperature(battery, config.tempUnit)
@@ -536,9 +542,30 @@ fun BatteryChargingCard(
                         )
                     }
                 } else {
+                    val estScreen = TelemetryFormatters.formatScreenTime(battery.estimatedScreenTimeMillis)
+                    if (estScreen != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Estimated Screen-On Time",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "$estScreen left",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                    val drawText = battery.screenOnDrainMa?.let { "Based on ~$it mA active screen draw" }
+                        ?: "Plug in a charger to display live Wattage, mA speed, and estimated full-charge time."
                     Text(
-                        text = "Not charging — plug in a charger to display live Wattage, mA speed, and estimated full-charge time.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = drawText,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
