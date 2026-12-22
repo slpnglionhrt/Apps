@@ -21,7 +21,7 @@
             android:includeFontPadding="false"
             android:letterSpacing="-0.03"
             android:maxLines="1"
-            android:text="0356"
+            android:text="03:56"
             android:textAlignment="center"
             android:textColor="#FFFFFFFF"
             android:textSize="78sp" />

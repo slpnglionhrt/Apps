@@ -18,9 +18,10 @@ object TelemetryFormatters {
 
     fun formatClock(nowMillis: Long, style: ClockStyle, timeZone: TimeZone = TimeZone.getDefault()): String {
         val pattern = when (style) {
-            ClockStyle.MINIMAL_NO_COLON -> "hhmm"
+            ClockStyle.STANDARD_COLON -> "hh:mm"
             ClockStyle.STANDARD_12H -> "h:mm"
             ClockStyle.STANDARD_24H -> "HH:mm"
+            ClockStyle.COMPACT_NO_COLON -> "hhmm"
             ClockStyle.HIDDEN -> return ""
         }
         return SimpleDateFormat(pattern, Locale.getDefault()).apply {

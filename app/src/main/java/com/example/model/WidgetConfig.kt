@@ -1,9 +1,10 @@
 package com.example.model
 
 enum class ClockStyle(val label: String, val example: String) {
-    MINIMAL_NO_COLON("Minimal", "0356"),
+    STANDARD_COLON("Minimal", "03:56"),
     STANDARD_12H("12-Hour", "3:56"),
     STANDARD_24H("24-Hour", "15:56"),
+    COMPACT_NO_COLON("No Colon", "0356"),
     HIDDEN("Hidden", "Off")
 }
 
@@ -37,8 +38,44 @@ enum class WidgetSizeTier(val label: String, val cellsLabel: String) {
     XLARGE("Giant HUD", "4×5")
 }
 
+enum class TelemetryLine(val label: String, val subtitle: String) {
+    ALARM("Alarm Status", "Next alarm or Alarm Not Set"),
+    UPTIME("Uptime (UT)", "Device runtime since last reboot"),
+    BATTERY("Battery & Charging", "Level, temp, watts & ETA"),
+    STORAGE("Internal Storage (SD)", "Free and total storage space"),
+    MEMORY("RAM Usage", "Used and available system memory");
+
+    companion object {
+        val DEFAULT_ORDER: List<TelemetryLine> = listOf(
+            ALARM,
+            UPTIME,
+            BATTERY,
+            STORAGE,
+            MEMORY
+        )
+
+        fun normalize(order: List<TelemetryLine>): List<TelemetryLine> {
+            val distinct = order.distinct()
+            val missing = DEFAULT_ORDER.filterNot { it in distinct }
+            return distinct + missing
+        }
+
+        fun fromStorageString(raw: String?): List<TelemetryLine> {
+            if (raw.isNullOrBlank()) return DEFAULT_ORDER
+            val parsed = raw.split(",").mapNotNull { token ->
+                runCatching { valueOf(token.trim()) }.getOrNull()
+            }
+            return normalize(parsed)
+        }
+
+        fun toStorageString(order: List<TelemetryLine>): String {
+            return normalize(order).joinToString(",") { it.name }
+        }
+    }
+}
+
 data class WidgetConfig(
-    val clockStyle: ClockStyle = ClockStyle.MINIMAL_NO_COLON,
+    val clockStyle: ClockStyle = ClockStyle.STANDARD_COLON,
     val tempUnit: TempUnit = TempUnit.FAHRENHEIT,
     val memoryUnit: MemoryUnit = MemoryUnit.GB,
     val surfaceStyle: SurfaceStyle = SurfaceStyle.TRANSPARENT,
@@ -49,6 +86,7 @@ data class WidgetConfig(
     val showBattery: Boolean = true,
     val showMemory: Boolean = true,
     val showUptimeStorage: Boolean = true,
+    val telemetryOrder: List<TelemetryLine> = TelemetryLine.DEFAULT_ORDER,
     val manualCityName: String? = null,
     val manualLatitude: Double? = null,
     val manualLongitude: Double? = null,

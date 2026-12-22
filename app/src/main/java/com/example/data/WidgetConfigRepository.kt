@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.ClockStyle
 import com.example.model.MemoryUnit
 import com.example.model.SurfaceStyle
+import com.example.model.TelemetryLine
 import com.example.model.TempUnit
 import com.example.model.TextTone
 import com.example.model.WidgetConfig
@@ -43,6 +44,7 @@ class WidgetConfigRepository(private val context: Context) {
         val SHOW_BATTERY = booleanPreferencesKey("show_battery")
         val SHOW_MEMORY = booleanPreferencesKey("show_memory")
         val SHOW_UPTIME_STORAGE = booleanPreferencesKey("show_uptime_storage")
+        val TELEMETRY_ORDER = stringPreferencesKey("telemetry_order")
 
         val MANUAL_CITY = stringPreferencesKey("manual_city")
         val MANUAL_LAT = doublePreferencesKey("manual_lat")
@@ -77,6 +79,7 @@ class WidgetConfigRepository(private val context: Context) {
             prefs[Keys.SHOW_BATTERY] = updated.showBattery
             prefs[Keys.SHOW_MEMORY] = updated.showMemory
             prefs[Keys.SHOW_UPTIME_STORAGE] = updated.showUptimeStorage
+            prefs[Keys.TELEMETRY_ORDER] = TelemetryLine.toStorageString(updated.telemetryOrder)
 
             if (updated.manualCityName != null && updated.manualLatitude != null && updated.manualLongitude != null) {
                 prefs[Keys.MANUAL_CITY] = updated.manualCityName
@@ -125,7 +128,7 @@ class WidgetConfigRepository(private val context: Context) {
 
     private fun Preferences.toWidgetConfig(): WidgetConfig {
         return WidgetConfig(
-            clockStyle = enumValueOrDefault(this[Keys.CLOCK_STYLE], ClockStyle.MINIMAL_NO_COLON),
+            clockStyle = enumValueOrDefault(this[Keys.CLOCK_STYLE], ClockStyle.STANDARD_COLON),
             tempUnit = enumValueOrDefault(this[Keys.TEMP_UNIT], TempUnit.FAHRENHEIT),
             memoryUnit = enumValueOrDefault(this[Keys.MEMORY_UNIT], MemoryUnit.GB),
             surfaceStyle = enumValueOrDefault(this[Keys.SURFACE_STYLE], SurfaceStyle.TRANSPARENT),
@@ -136,6 +139,7 @@ class WidgetConfigRepository(private val context: Context) {
             showBattery = this[Keys.SHOW_BATTERY] ?: true,
             showMemory = this[Keys.SHOW_MEMORY] ?: true,
             showUptimeStorage = this[Keys.SHOW_UPTIME_STORAGE] ?: true,
+            telemetryOrder = TelemetryLine.fromStorageString(this[Keys.TELEMETRY_ORDER]),
             manualCityName = this[Keys.MANUAL_CITY],
             manualLatitude = this[Keys.MANUAL_LAT],
             manualLongitude = this[Keys.MANUAL_LON],

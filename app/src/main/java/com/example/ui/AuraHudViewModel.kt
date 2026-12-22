@@ -10,6 +10,7 @@ import com.example.data.WidgetConfigRepository
 import com.example.model.ClockStyle
 import com.example.model.MemoryUnit
 import com.example.model.SurfaceStyle
+import com.example.model.TelemetryLine
 import com.example.model.TelemetrySnapshot
 import com.example.model.TempUnit
 import com.example.model.TextTone
@@ -188,6 +189,19 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     fun setShowMemory(show: Boolean) = updateConfigAndWidgets { it.copy(showMemory = show) }
     fun setShowUptimeStorage(show: Boolean) = updateConfigAndWidgets { it.copy(showUptimeStorage = show) }
     fun setPreviewWallpaperUri(uri: String?) = updateConfigAndWidgets { it.copy(previewWallpaperUri = uri) }
+
+    fun moveTelemetryLine(fromIndex: Int, toIndex: Int) = updateConfigAndWidgets { config ->
+        val ordered = TelemetryLine.normalize(config.telemetryOrder).toMutableList()
+        if (fromIndex in ordered.indices && toIndex in ordered.indices && fromIndex != toIndex) {
+            val moved = ordered.removeAt(fromIndex)
+            ordered.add(toIndex, moved)
+        }
+        config.copy(telemetryOrder = ordered)
+    }
+
+    fun resetTelemetryOrder() = updateConfigAndWidgets { config ->
+        config.copy(telemetryOrder = TelemetryLine.DEFAULT_ORDER)
+    }
 
     fun dismissBanner() {
         _uiState.update { it.copy(statusBanner = null) }

@@ -467,7 +467,9 @@ fun AuraHudApp(
                                         onShowAlarmChange = viewModel::setShowAlarm,
                                         onShowBatteryChange = viewModel::setShowBattery,
                                         onShowMemoryChange = viewModel::setShowMemory,
-                                        onShowUptimeStorageChange = viewModel::setShowUptimeStorage
+                                        onShowUptimeStorageChange = viewModel::setShowUptimeStorage,
+                                        onMoveTelemetryLine = viewModel::moveTelemetryLine,
+                                        onResetTelemetryOrder = viewModel::resetTelemetryOrder
                                     )
                                 }
                             }

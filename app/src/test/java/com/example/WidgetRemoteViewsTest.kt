@@ -9,10 +9,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.model.AlarmTelemetry
 import com.example.model.BatteryTelemetry
 import com.example.model.ChargeSource
+import com.example.model.ClockStyle
 import com.example.model.LocationTelemetry
 import com.example.model.MemoryTelemetry
 import com.example.model.SolarTelemetry
 import com.example.model.SystemTelemetry
+import com.example.model.TelemetryLine
 import com.example.model.TelemetrySnapshot
 import com.example.model.WidgetConfig
 import com.example.widget.AuraHudWidgetProvider
@@ -118,40 +120,30 @@ class WidgetRemoteViewsTest {
             assertNotNull("Inflated view should not be null for layout $layoutRes", inflated)
 
             val root = inflated.findViewById<android.view.View>(R.id.widget_root)
+            val clock = inflated.findViewById<android.widget.TextClock>(R.id.widget_clock)
             val city = inflated.findViewById<TextView>(R.id.widget_city)
-            val alarm = inflated.findViewById<TextView>(R.id.widget_alarm)
-            val battery = inflated.findViewById<TextView>(R.id.widget_battery)
-            val storage = inflated.findViewById<TextView>(R.id.widget_storage)
-            val uptime = inflated.findViewById<TextView>(R.id.widget_uptime)
+            val slots = WidgetUpdater.STAT_SLOT_IDS.map { inflated.findViewById<TextView>(it) }
 
             // Every view explicitly binds the silent no-op broadcast PendingIntent so tapping
             // overrides launcher defaults & stale listeners without launching any Activity.
             assertTrue("Root should bind no-op click handler", root.hasOnClickListeners())
-            assertTrue("Alarm should bind no-op click handler", alarm.hasOnClickListeners())
-            assertTrue("Storage should bind no-op click handler", storage.hasOnClickListeners())
-            assertTrue("Uptime should bind no-op click handler", uptime.hasOnClickListeners())
             assertFalse("Root should disable tap sound effects", root.isSoundEffectsEnabled)
-            assertFalse("Alarm should disable tap sound effects", alarm.isSoundEffectsEnabled)
-            assertFalse("Storage should disable tap sound effects", storage.isSoundEffectsEnabled)
-            assertFalse("Uptime should disable tap sound effects", uptime.isSoundEffectsEnabled)
+            for (slot in slots) {
+                assertTrue("Slot should bind no-op click handler", slot.hasOnClickListeners())
+                assertFalse("Slot should disable tap sound effects", slot.isSoundEffectsEnabled)
+            }
+            assertEquals("hh:mm", clock.format12Hour.toString())
+            assertEquals("HH:mm", clock.format24Hour.toString())
             assertEquals("Garden Grove", city.text.toString())
-            assertEquals("Alarm Not Set", alarm.text.toString())
-            assertEquals("⚡ Battery 78% 95°F", battery.text.toString())
-            assertEquals("SD: 346.0GB free / 473.0GB", storage.text.toString())
-            assertEquals("UT: 0d 00h 03m", uptime.text.toString())
 
-            val telemetryContainer = alarm.parent as android.view.ViewGroup
-            val memory = inflated.findViewById<TextView>(R.id.widget_memory)
-            assertEquals(
-                "Uptime should appear immediately after Alarm in layout $layoutRes",
-                telemetryContainer.indexOfChild(alarm) + 1,
-                telemetryContainer.indexOfChild(uptime)
-            )
-            assertEquals(
-                "RAM should appear at the bottom of the telemetry layout $layoutRes",
-                telemetryContainer.childCount - 1,
-                telemetryContainer.indexOfChild(memory)
-            )
+            // Default order: Alarm -> Uptime -> Battery -> Charging detail -> Storage -> RAM
+            assertEquals("Alarm Not Set", slots[0].text.toString())
+            assertEquals("UT: 0d 00h 03m", slots[1].text.toString())
+            assertEquals("⚡ Battery 78% 95°F", slots[2].text.toString())
+            assertTrue("Charging detail should follow Battery", slots[3].text.toString().startsWith("18.5W Fast"))
+            assertEquals("SD: 346.0GB free / 473.0GB", slots[4].text.toString())
+            val expectedRam = if (isCompact) "Mem: 6.0G used / 6.0G free" else "RAM: 6.0/12.0GB (6.0GB free)"
+            assertEquals(expectedRam, slots[5].text.toString())
 
             // Reapply cleanly (simulates in-place AppWidgetHostView update)
             remoteViews.reapply(context, inflated)
@@ -171,5 +163,40 @@ class WidgetRemoteViewsTest {
             action = AuraHudWidgetProvider.ACTION_WIDGET_NOOP
         })
         assertNull("Receiving NOOP must never start an Activity", shadowApp.nextStartedActivity)
+    }
+
+    @Test
+    fun customTelemetryOrder_rendersLinesInExactUserOrderWithChargingUnderBattery() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val snapshot = sampleSnapshot()
+        val customOrder = listOf(
+            TelemetryLine.MEMORY,
+            TelemetryLine.BATTERY,
+            TelemetryLine.STORAGE,
+            TelemetryLine.ALARM,
+            TelemetryLine.UPTIME
+        )
+        val config = WidgetConfig(
+            clockStyle = ClockStyle.STANDARD_COLON,
+            telemetryOrder = customOrder
+        )
+
+        val remoteViews = WidgetUpdater.buildRemoteViews(
+            context = context,
+            layoutRes = R.layout.widget_aurahud_expanded,
+            snapshot = snapshot,
+            config = config,
+            profile = WidgetDimensionProfile(46f, 16f, 15.5f, 19f, 18f),
+            isCompact = false
+        )
+        val inflated = remoteViews.apply(context, FrameLayout(context))
+        val slots = WidgetUpdater.STAT_SLOT_IDS.map { inflated.findViewById<TextView>(it) }
+
+        assertEquals("RAM: 6.0/12.0GB (6.0GB free)", slots[0].text.toString())
+        assertEquals("⚡ Battery 78% 95°F", slots[1].text.toString())
+        assertTrue("Charging detail must stay directly beneath Battery", slots[2].text.toString().startsWith("18.5W Fast"))
+        assertEquals("SD: 346.0GB free / 473.0GB", slots[3].text.toString())
+        assertEquals("Alarm Not Set", slots[4].text.toString())
+        assertEquals("UT: 0d 00h 03m", slots[5].text.toString())
     }
 }

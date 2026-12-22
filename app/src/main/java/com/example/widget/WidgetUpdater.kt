@@ -18,6 +18,7 @@ import com.example.data.TelemetryReader
 import com.example.data.WidgetConfigRepository
 import com.example.model.ClockStyle
 import com.example.model.SurfaceStyle
+import com.example.model.TelemetryLine
 import com.example.model.TelemetrySnapshot
 import com.example.model.TextTone
 import com.example.model.WidgetConfig
@@ -31,9 +32,24 @@ internal data class WidgetDimensionProfile(
     val useWeightedStatRows: Boolean = false
 )
 
+private data class RenderedStatLine(
+    val text: String,
+    val color: Int,
+    val isPrimary: Boolean
+)
+
 object WidgetUpdater {
 
     private const val NOOP_REQUEST_CODE = 9001
+
+    internal val STAT_SLOT_IDS = intArrayOf(
+        R.id.widget_stat_slot_0,
+        R.id.widget_stat_slot_1,
+        R.id.widget_stat_slot_2,
+        R.id.widget_stat_slot_3,
+        R.id.widget_stat_slot_4,
+        R.id.widget_stat_slot_5
+    )
 
     suspend fun updateAllWidgets(
         context: Context,
@@ -177,21 +193,12 @@ object WidgetUpdater {
             else -> Color.parseColor("#FFF4B860")
         }
 
-        // Scale brace & telemetry row heights on API 31+ without disabling native TextView auto-sizing
+        // Scale brace dimensions on API 31+ without disabling native TextView auto-sizing
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             views.setViewLayoutHeight(R.id.widget_brace_left, profile.braceHeightDp, TypedValue.COMPLEX_UNIT_DIP)
             views.setViewLayoutWidth(R.id.widget_brace_left, profile.braceWidthDp, TypedValue.COMPLEX_UNIT_DIP)
             views.setViewLayoutHeight(R.id.widget_brace_right, profile.braceHeightDp, TypedValue.COMPLEX_UNIT_DIP)
             views.setViewLayoutWidth(R.id.widget_brace_right, profile.braceWidthDp, TypedValue.COMPLEX_UNIT_DIP)
-
-            if (!profile.useWeightedStatRows) {
-                views.setViewLayoutHeight(R.id.widget_alarm, profile.primaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
-                views.setViewLayoutHeight(R.id.widget_battery, profile.primaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
-                views.setViewLayoutHeight(R.id.widget_charging_detail, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
-                views.setViewLayoutHeight(R.id.widget_memory, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
-                views.setViewLayoutHeight(R.id.widget_storage, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
-                views.setViewLayoutHeight(R.id.widget_uptime, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
-            }
         }
 
         // Clock (auto-updates every minute natively with zero battery drain)
@@ -199,10 +206,11 @@ object WidgetUpdater {
         views.setViewVisibility(R.id.widget_clock, if (showClock) View.VISIBLE else View.GONE)
         if (showClock) {
             val (fmt12, fmt24) = when (config.clockStyle) {
-                ClockStyle.MINIMAL_NO_COLON -> "hhmm" to "HHmm"
+                ClockStyle.STANDARD_COLON -> "hh:mm" to "HH:mm"
                 ClockStyle.STANDARD_12H -> "h:mm" to "h:mm"
                 ClockStyle.STANDARD_24H -> "HH:mm" to "HH:mm"
-                ClockStyle.HIDDEN -> "hhmm" to "HHmm"
+                ClockStyle.COMPACT_NO_COLON -> "hhmm" to "HHmm"
+                ClockStyle.HIDDEN -> "hh:mm" to "HH:mm"
             }
             views.setCharSequence(R.id.widget_clock, "setFormat12Hour", fmt12)
             views.setCharSequence(R.id.widget_clock, "setFormat24Hour", fmt24)
@@ -244,69 +252,103 @@ object WidgetUpdater {
             views.setViewVisibility(R.id.widget_solar_container, View.GONE)
         }
 
-        // Alarm
-        if (config.showAlarm) {
-            views.setViewVisibility(R.id.widget_alarm, View.VISIBLE)
-            views.setTextViewText(R.id.widget_alarm, TelemetryFormatters.formatAlarmLine(snapshot.alarm))
-            views.setTextColor(R.id.widget_alarm, primaryColor)
-        } else {
-            views.setViewVisibility(R.id.widget_alarm, View.GONE)
-        }
-
-        // Battery & Charging Speed / ETA
-        if (config.showBattery) {
-            views.setViewVisibility(R.id.widget_battery, View.VISIBLE)
-            views.setTextViewText(
-                R.id.widget_battery,
-                TelemetryFormatters.formatBatteryHeadline(snapshot.battery, config.tempUnit)
-            )
-            views.setTextColor(R.id.widget_battery, primaryColor)
-
-            val chargingText = TelemetryFormatters.formatChargingDetails(snapshot.battery, use24h)
-            if (chargingText != null) {
-                views.setViewVisibility(R.id.widget_charging_detail, View.VISIBLE)
-                views.setTextViewText(R.id.widget_charging_detail, chargingText)
-                views.setTextColor(R.id.widget_charging_detail, accentChargeColor)
-            } else {
-                views.setViewVisibility(R.id.widget_charging_detail, View.GONE)
+        // Build bottom telemetry rows in the user's chosen order (charging detail stays under Battery)
+        val renderedLines = buildList {
+            for (line in TelemetryLine.normalize(config.telemetryOrder)) {
+                when (line) {
+                    TelemetryLine.ALARM -> {
+                        if (config.showAlarm) {
+                            add(
+                                RenderedStatLine(
+                                    text = TelemetryFormatters.formatAlarmLine(snapshot.alarm),
+                                    color = primaryColor,
+                                    isPrimary = true
+                                )
+                            )
+                        }
+                    }
+                    TelemetryLine.UPTIME -> {
+                        if (config.showUptimeStorage) {
+                            add(
+                                RenderedStatLine(
+                                    text = TelemetryFormatters.formatUptimeLine(snapshot.system),
+                                    color = secondaryColor,
+                                    isPrimary = false
+                                )
+                            )
+                        }
+                    }
+                    TelemetryLine.BATTERY -> {
+                        if (config.showBattery) {
+                            add(
+                                RenderedStatLine(
+                                    text = TelemetryFormatters.formatBatteryHeadline(snapshot.battery, config.tempUnit),
+                                    color = primaryColor,
+                                    isPrimary = true
+                                )
+                            )
+                            val chargingText = TelemetryFormatters.formatChargingDetails(snapshot.battery, use24h)
+                            if (chargingText != null) {
+                                add(
+                                    RenderedStatLine(
+                                        text = chargingText,
+                                        color = accentChargeColor,
+                                        isPrimary = false
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    TelemetryLine.STORAGE -> {
+                        if (config.showUptimeStorage) {
+                            add(
+                                RenderedStatLine(
+                                    text = TelemetryFormatters.formatStorageLine(snapshot.system),
+                                    color = secondaryColor,
+                                    isPrimary = false
+                                )
+                            )
+                        }
+                    }
+                    TelemetryLine.MEMORY -> {
+                        if (config.showMemory) {
+                            val memText = if (isCompact) {
+                                TelemetryFormatters.formatMemoryCompact(snapshot.memory, config.memoryUnit)
+                            } else {
+                                TelemetryFormatters.formatMemoryLine(snapshot.memory, config.memoryUnit)
+                            }
+                            add(
+                                RenderedStatLine(
+                                    text = memText,
+                                    color = secondaryColor,
+                                    isPrimary = false
+                                )
+                            )
+                        }
+                    }
+                }
             }
-        } else {
-            views.setViewVisibility(R.id.widget_battery, View.GONE)
-            views.setViewVisibility(R.id.widget_charging_detail, View.GONE)
         }
 
-        // Memory Usage & Available
-        if (config.showMemory) {
-            views.setViewVisibility(R.id.widget_memory, View.VISIBLE)
-            val memText = if (isCompact) {
-                TelemetryFormatters.formatMemoryCompact(snapshot.memory, config.memoryUnit)
+        for (index in STAT_SLOT_IDS.indices) {
+            val slotId = STAT_SLOT_IDS[index]
+            val item = renderedLines.getOrNull(index)
+            if (item != null) {
+                views.setViewVisibility(slotId, View.VISIBLE)
+                views.setTextViewText(slotId, item.text)
+                views.setTextColor(slotId, item.color)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !profile.useWeightedStatRows) {
+                    val rowHeight = if (item.isPrimary) {
+                        profile.primaryStatRowHeightDp
+                    } else {
+                        profile.secondaryStatRowHeightDp
+                    }
+                    views.setViewLayoutHeight(slotId, rowHeight, TypedValue.COMPLEX_UNIT_DIP)
+                }
             } else {
-                TelemetryFormatters.formatMemoryLine(snapshot.memory, config.memoryUnit)
+                views.setViewVisibility(slotId, View.GONE)
+                views.setTextViewText(slotId, "")
             }
-            views.setTextViewText(R.id.widget_memory, memText)
-            views.setTextColor(R.id.widget_memory, secondaryColor)
-        } else {
-            views.setViewVisibility(R.id.widget_memory, View.GONE)
-        }
-
-        // Uptime (immediately after Alarm) & Internal Storage as separate rows
-        if (config.showUptimeStorage) {
-            views.setViewVisibility(R.id.widget_storage, View.VISIBLE)
-            views.setTextViewText(
-                R.id.widget_storage,
-                TelemetryFormatters.formatStorageLine(snapshot.system)
-            )
-            views.setTextColor(R.id.widget_storage, secondaryColor)
-
-            views.setViewVisibility(R.id.widget_uptime, View.VISIBLE)
-            views.setTextViewText(
-                R.id.widget_uptime,
-                TelemetryFormatters.formatUptimeLine(snapshot.system)
-            )
-            views.setTextColor(R.id.widget_uptime, secondaryColor)
-        } else {
-            views.setViewVisibility(R.id.widget_storage, View.GONE)
-            views.setViewVisibility(R.id.widget_uptime, View.GONE)
         }
 
         // Explicitly bind a silent, no-op broadcast PendingIntent to the root and all primary
@@ -318,14 +360,8 @@ object WidgetUpdater {
             R.id.widget_root,
             R.id.widget_clock,
             R.id.widget_city,
-            R.id.widget_solar_container,
-            R.id.widget_alarm,
-            R.id.widget_battery,
-            R.id.widget_charging_detail,
-            R.id.widget_memory,
-            R.id.widget_storage,
-            R.id.widget_uptime
-        )
+            R.id.widget_solar_container
+        ) + STAT_SLOT_IDS
         for (viewId in nonInteractiveViewIds) {
             views.setOnClickPendingIntent(viewId, noOpPendingIntent)
         }

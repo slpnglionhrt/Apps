@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.TelemetryFormatters
 import com.example.model.ClockStyle
 import com.example.model.SurfaceStyle
+import com.example.model.TelemetryLine
 import com.example.model.TelemetrySnapshot
 import com.example.model.TextTone
 import com.example.model.WidgetConfig
@@ -741,95 +742,109 @@ private fun TelemetryHudStack(
         horizontalAlignment = alignment,
         verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
-        if (config.showAlarm) {
-            Text(
-                text = alarmLine,
-                style = TextStyle(
-                    fontFamily = PlusJakartaFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = fontSizeSp.sp,
-                    color = primaryColor,
-                    shadow = textShadow
-                ),
-                textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (config.showUptimeStorage && uptimeLine.isNotBlank()) {
-            Text(
-                text = uptimeLine,
-                style = TextStyle(
-                    fontFamily = PlusJakartaFontFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = (fontSizeSp - 0.8f).sp,
-                    color = secondaryColor.copy(alpha = 0.88f),
-                    shadow = textShadow
-                ),
-                textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (config.showBattery) {
-            Text(
-                text = batteryLine,
-                style = TextStyle(
-                    fontFamily = PlusJakartaFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = fontSizeSp.sp,
-                    color = primaryColor,
-                    shadow = textShadow
-                ),
-                textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!chargingLine.isNullOrBlank()) {
-                Text(
-                    text = chargingLine,
-                    style = TextStyle(
-                        fontFamily = PlusJakartaFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = (fontSizeSp - 0.8f).sp,
-                        color = chargeAccent,
-                        shadow = textShadow
-                    ),
-                    textAlign = textAlign,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+        TelemetryLine.normalize(config.telemetryOrder).forEach { line ->
+            when (line) {
+                TelemetryLine.ALARM -> {
+                    if (config.showAlarm) {
+                        Text(
+                            text = alarmLine,
+                            style = TextStyle(
+                                fontFamily = PlusJakartaFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = fontSizeSp.sp,
+                                color = primaryColor,
+                                shadow = textShadow
+                            ),
+                            textAlign = textAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                TelemetryLine.UPTIME -> {
+                    if (config.showUptimeStorage && uptimeLine.isNotBlank()) {
+                        Text(
+                            text = uptimeLine,
+                            style = TextStyle(
+                                fontFamily = PlusJakartaFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = (fontSizeSp - 0.8f).sp,
+                                color = secondaryColor.copy(alpha = 0.88f),
+                                shadow = textShadow
+                            ),
+                            textAlign = textAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                TelemetryLine.BATTERY -> {
+                    if (config.showBattery) {
+                        Text(
+                            text = batteryLine,
+                            style = TextStyle(
+                                fontFamily = PlusJakartaFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = fontSizeSp.sp,
+                                color = primaryColor,
+                                shadow = textShadow
+                            ),
+                            textAlign = textAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!chargingLine.isNullOrBlank()) {
+                            Text(
+                                text = chargingLine,
+                                style = TextStyle(
+                                    fontFamily = PlusJakartaFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = (fontSizeSp - 0.8f).sp,
+                                    color = chargeAccent,
+                                    shadow = textShadow
+                                ),
+                                textAlign = textAlign,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                TelemetryLine.STORAGE -> {
+                    if (config.showUptimeStorage && storageLine.isNotBlank()) {
+                        Text(
+                            text = storageLine,
+                            style = TextStyle(
+                                fontFamily = PlusJakartaFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = (fontSizeSp - 0.8f).sp,
+                                color = secondaryColor.copy(alpha = 0.88f),
+                                shadow = textShadow
+                            ),
+                            textAlign = textAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                TelemetryLine.MEMORY -> {
+                    if (config.showMemory) {
+                        Text(
+                            text = memoryLine,
+                            style = TextStyle(
+                                fontFamily = PlusJakartaFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = (fontSizeSp - 0.5f).sp,
+                                color = secondaryColor,
+                                shadow = textShadow
+                            ),
+                            textAlign = textAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
-        }
-        if (config.showUptimeStorage && storageLine.isNotBlank()) {
-            Text(
-                text = storageLine,
-                style = TextStyle(
-                    fontFamily = PlusJakartaFontFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = (fontSizeSp - 0.8f).sp,
-                    color = secondaryColor.copy(alpha = 0.88f),
-                    shadow = textShadow
-                ),
-                textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (config.showMemory) {
-            Text(
-                text = memoryLine,
-                style = TextStyle(
-                    fontFamily = PlusJakartaFontFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = (fontSizeSp - 0.5f).sp,
-                    color = secondaryColor,
-                    shadow = textShadow
-                ),
-                textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

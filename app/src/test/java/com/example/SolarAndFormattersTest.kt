@@ -8,6 +8,7 @@ import com.example.model.ChargeSource
 import com.example.model.ClockStyle
 import com.example.model.MemoryTelemetry
 import com.example.model.MemoryUnit
+import com.example.model.TelemetryLine
 import com.example.model.TempUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -156,7 +157,34 @@ class SolarAndFormattersTest {
 
         val tz = TimeZone.getTimeZone("UTC")
         val t = Calendar.getInstance(tz).apply { set(2026, Calendar.DECEMBER, 21, 15, 56, 0) }.timeInMillis
-        assertEquals("0356", TelemetryFormatters.formatClock(t, ClockStyle.MINIMAL_NO_COLON, tz))
+        assertEquals("03:56", TelemetryFormatters.formatClock(t, ClockStyle.STANDARD_COLON, tz))
+        assertEquals("3:56", TelemetryFormatters.formatClock(t, ClockStyle.STANDARD_12H, tz))
         assertEquals("15:56", TelemetryFormatters.formatClock(t, ClockStyle.STANDARD_24H, tz))
+        assertEquals("0356", TelemetryFormatters.formatClock(t, ClockStyle.COMPACT_NO_COLON, tz))
+    }
+
+    @Test
+    fun telemetryLineOrder_roundTripsAndNormalizesMissingEntries() {
+        val custom = listOf(
+            TelemetryLine.MEMORY,
+            TelemetryLine.STORAGE,
+            TelemetryLine.BATTERY,
+            TelemetryLine.ALARM,
+            TelemetryLine.UPTIME
+        )
+        val encoded = TelemetryLine.toStorageString(custom)
+        assertEquals(custom, TelemetryLine.fromStorageString(encoded))
+
+        val partial = TelemetryLine.fromStorageString("MEMORY,UNKNOWN,BATTERY,MEMORY")
+        assertEquals(
+            listOf(
+                TelemetryLine.MEMORY,
+                TelemetryLine.BATTERY,
+                TelemetryLine.ALARM,
+                TelemetryLine.UPTIME,
+                TelemetryLine.STORAGE
+            ),
+            partial
+        )
     }
 }
