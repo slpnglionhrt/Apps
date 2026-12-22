@@ -1,18 +1,14 @@
 package com.example.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Color
 import android.os.Build
-import android.provider.AlarmClock
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import com.example.MainActivity
 import com.example.R
 import com.example.data.TelemetryFormatters
 import com.example.data.TelemetryReader
@@ -294,35 +290,8 @@ object WidgetUpdater {
             views.setViewVisibility(R.id.widget_uptime_storage, View.GONE)
         }
 
-        // Tap widget -> open AuraHUD Studio
-        val openStudioIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val openStudioPending = PendingIntent.getActivity(
-            context,
-            1001,
-            openStudioIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.widget_root, openStudioPending)
-
-        // Tap Alarm -> open system Alarms (fallback to MainActivity if no alarm app)
-        val alarmIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        val resolvedAlarmIntent = if (alarmIntent.resolveActivity(context.packageManager) != null) {
-            alarmIntent
-        } else {
-            openStudioIntent
-        }
-        val alarmPending = PendingIntent.getActivity(
-            context,
-            1002,
-            resolvedAlarmIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.widget_alarm, alarmPending)
-
+        // No single-tap click handlers: prevents accidental opens; users open AuraHUD via
+        // the widget's native long-press Edit/Settings action (reconfigurable).
         return views
     }
 }

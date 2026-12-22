@@ -105,6 +105,7 @@ private enum class HudTab(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuraHudApp(
+    openToCustomize: Boolean = false,
     viewModel: AuraHudViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -112,7 +113,9 @@ fun AuraHudApp(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var currentTab by rememberSaveable { mutableStateOf(HudTab.STUDIO) }
+    var currentTab by rememberSaveable {
+        mutableStateOf(if (openToCustomize) HudTab.CUSTOMIZE else HudTab.STUDIO)
+    }
     var showPinInstructionsDialog by rememberSaveable { mutableStateOf(false) }
     var showManualCityDialog by rememberSaveable { mutableStateOf(false) }
 
