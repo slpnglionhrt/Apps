@@ -1,6 +1,8 @@
 package com.example
 
+import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
@@ -13,14 +15,18 @@ import com.example.model.SolarTelemetry
 import com.example.model.SystemTelemetry
 import com.example.model.TelemetrySnapshot
 import com.example.model.WidgetConfig
+import com.example.widget.AuraHudWidgetProvider
 import com.example.widget.WidgetDimensionProfile
 import com.example.widget.WidgetUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -85,8 +91,9 @@ class WidgetRemoteViewsTest {
     }
 
     @Test
-    fun allWidgetLayouts_inflateAndApplyCleanlyWithoutClickListeners() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+    fun allWidgetLayouts_inflateAndBindSilentNoOpBroadcastWithoutLaunchingApp() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val shadowApp = Shadows.shadowOf(context)
         val snapshot = sampleSnapshot()
         val config = WidgetConfig()
 
@@ -115,14 +122,33 @@ class WidgetRemoteViewsTest {
             val alarm = inflated.findViewById<TextView>(R.id.widget_alarm)
             val battery = inflated.findViewById<TextView>(R.id.widget_battery)
 
-            // Root absorbs single taps silently (clickable=true, soundEffects=false) with NO OnClickListener
-            org.junit.Assert.assertTrue("Root should consume single taps silently", root.isClickable)
-            assertFalse("Root must have no click listener attached", root.hasOnClickListeners())
+            // Every view explicitly binds the silent no-op broadcast PendingIntent so tapping
+            // overrides launcher defaults & stale listeners without launching any Activity.
+            assertTrue("Root should bind no-op click handler", root.hasOnClickListeners())
+            assertTrue("Alarm should bind no-op click handler", alarm.hasOnClickListeners())
             assertFalse("Root should disable tap sound effects", root.isSoundEffectsEnabled)
-            assertFalse("Alarm must have no click listener attached", alarm.hasOnClickListeners())
+            assertFalse("Alarm should disable tap sound effects", alarm.isSoundEffectsEnabled)
             assertEquals("Garden Grove", city.text.toString())
             assertEquals("Alarm Not Set", alarm.text.toString())
             assertEquals("⚡ Battery 78% 95°F", battery.text.toString())
+
+            // Reapply cleanly (simulates in-place AppWidgetHostView update)
+            remoteViews.reapply(context, inflated)
+            assertNull("No Activity should ever be launched", shadowApp.nextStartedActivity)
         }
+
+        // Verify the no-op broadcast PendingIntent targets AuraHudWidgetProvider as a Broadcast (not Activity)
+        val noOpPi = WidgetUpdater.buildNoOpPendingIntent(context)
+        val shadowPi = Shadows.shadowOf(noOpPi)
+        assertTrue("No-op PendingIntent must be a broadcast", shadowPi.isBroadcastIntent)
+        assertFalse("No-op PendingIntent must never be an activity", shadowPi.isActivityIntent)
+        assertEquals(AuraHudWidgetProvider.ACTION_WIDGET_NOOP, shadowPi.savedIntent.action)
+
+        // Verify receiving ACTION_WIDGET_NOOP is a complete no-op and launches nothing
+        val provider = AuraHudWidgetProvider()
+        provider.onReceive(context, Intent(context, AuraHudWidgetProvider::class.java).apply {
+            action = AuraHudWidgetProvider.ACTION_WIDGET_NOOP
+        })
+        assertNull("Receiving NOOP must never start an Activity", shadowApp.nextStartedActivity)
     }
 }

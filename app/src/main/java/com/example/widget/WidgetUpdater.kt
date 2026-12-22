@@ -1,14 +1,17 @@
 package com.example.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import com.example.MainActivity
 import com.example.R
 import com.example.data.TelemetryFormatters
 import com.example.data.TelemetryReader
@@ -30,10 +33,13 @@ internal data class WidgetDimensionProfile(
 
 object WidgetUpdater {
 
+    private const val NOOP_REQUEST_CODE = 9001
+
     suspend fun updateAllWidgets(
         context: Context,
         requestFreshLocation: Boolean = false
     ) {
+        cancelLegacyLaunchPendingIntents(context)
         val manager = AppWidgetManager.getInstance(context)
         val component = ComponentName(context, AuraHudWidgetProvider::class.java)
         val ids = manager.getAppWidgetIds(component)
@@ -62,6 +68,7 @@ object WidgetUpdater {
         appWidgetId: Int,
         requestFreshLocation: Boolean = false
     ) {
+        cancelLegacyLaunchPendingIntents(context)
         val manager = AppWidgetManager.getInstance(context)
         val repo = WidgetConfigRepository(context)
         val config = repo.getConfig()
@@ -293,9 +300,55 @@ object WidgetUpdater {
             views.setViewVisibility(R.id.widget_uptime_storage, View.GONE)
         }
 
-        // No single-tap PendingIntents attached: widget_root silently absorbs single taps
-        // (clickable="true", soundEffectsEnabled="false", no click listener) so accidental taps
-        // never launch the app, while long-press works natively for resize/move/remove.
+        // Explicitly bind a silent, no-op broadcast PendingIntent to the root and all primary
+        // telemetry views. This both overrides any launcher fallback that opens the app when a
+        // widget has no PendingIntent AND overwrites any cached click listener during reapply(),
+        // while keeping native long-press (resize/move/remove) fully intact.
+        val noOpPendingIntent = buildNoOpPendingIntent(context)
+        val nonInteractiveViewIds = intArrayOf(
+            R.id.widget_root,
+            R.id.widget_clock,
+            R.id.widget_city,
+            R.id.widget_solar_container,
+            R.id.widget_alarm,
+            R.id.widget_battery,
+            R.id.widget_charging_detail,
+            R.id.widget_memory,
+            R.id.widget_uptime_storage
+        )
+        for (viewId in nonInteractiveViewIds) {
+            views.setOnClickPendingIntent(viewId, noOpPendingIntent)
+        }
         return views
+    }
+
+    internal fun buildNoOpPendingIntent(context: Context): PendingIntent {
+        val intent = Intent(context, AuraHudWidgetProvider::class.java).apply {
+            action = AuraHudWidgetProvider.ACTION_WIDGET_NOOP
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            NOOP_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun cancelLegacyLaunchPendingIntents(context: Context) {
+        val legacyFlags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        val requestCodes = intArrayOf(0, 1, 100, 1000, 1001, 1002, 2000, 2001)
+        val intents = listOf(
+            Intent(context, MainActivity::class.java),
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        )
+        for (intent in intents) {
+            for (code in requestCodes) {
+                runCatching {
+                    PendingIntent.getActivity(context, code, intent, legacyFlags)?.cancel()
+                }
+            }
+        }
     }
 }

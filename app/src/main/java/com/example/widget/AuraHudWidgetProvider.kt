@@ -13,6 +13,10 @@ import kotlinx.coroutines.launch
 
 class AuraHudWidgetProvider : AppWidgetProvider() {
 
+    companion object {
+        const val ACTION_WIDGET_NOOP = "com.aistudio.aurahud.qwxvkp.ACTION_WIDGET_NOOP"
+    }
+
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         WidgetUpdateWorker.schedulePeriodic(context)
@@ -56,6 +60,7 @@ class AuraHudWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_WIDGET_NOOP) return
         super.onReceive(context, intent)
         val action = intent.action ?: return
         val shouldRefresh = action == Intent.ACTION_POWER_CONNECTED ||
