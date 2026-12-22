@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -337,7 +338,6 @@ private fun WidgetPreviewSurface(
         when (tier) {
             WidgetSizeTier.EXPANDED, WidgetSizeTier.XLARGE -> {
                 val isXl = tier == WidgetSizeTier.XLARGE
-                val clockSize = if (isXl) 104f else 88f
                 val citySize = if (isXl) 40f else 34f
                 val solarSize = if (isXl) 16.5f else 15f
                 val statsSize = if (isXl) 13.5f else 12.5f
@@ -349,21 +349,26 @@ private fun WidgetPreviewSurface(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (config.showClock && config.clockStyle != ClockStyle.HIDDEN) {
-                            Text(
-                                text = clockText,
-                                style = TextStyle(
-                                    fontFamily = OutfitFontFamily,
-                                    fontWeight = FontWeight.ExtraLight,
-                                    fontSize = clockSize.sp,
-                                    lineHeight = clockSize.sp,
-                                    letterSpacing = (-2.0).sp,
-                                    color = primaryText,
-                                    shadow = textShadow
-                                ),
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val charFactor = if (clockText.contains(':')) 2.85f else 2.45f
+                                val widthFitSp = (maxWidth.value / charFactor).coerceIn(48f, if (isXl) 142f else 120f)
+                                Text(
+                                    text = clockText,
+                                    style = TextStyle(
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.ExtraLight,
+                                        fontSize = widthFitSp.sp,
+                                        lineHeight = widthFitSp.sp,
+                                        letterSpacing = (-2.5).sp,
+                                        color = primaryText,
+                                        shadow = textShadow
+                                    ),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                         if (config.showLocationSolar) {
                             Spacer(modifier = Modifier.height(2.dp))

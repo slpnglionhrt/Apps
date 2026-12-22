@@ -9,7 +9,7 @@
     android:focusable="false"
     android:soundEffectsEnabled="false"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="6dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -22,9 +22,9 @@
             android:id="@+id/widget_clock"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1.7"
-            android:autoSizeMaxTextSize="48sp"
-            android:autoSizeMinTextSize="16sp"
+            android:layout_weight="2.3"
+            android:autoSizeMaxTextSize="100sp"
+            android:autoSizeMinTextSize="12sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
             android:clickable="false"
@@ -34,22 +34,24 @@
             android:format24Hour="HHmm"
             android:gravity="start|center_vertical"
             android:includeFontPadding="false"
-            android:letterSpacing="-0.02"
+            android:letterSpacing="-0.03"
             android:maxLines="1"
+            android:paddingStart="1dp"
+            android:paddingEnd="1dp"
             android:shadowColor="#A6000000"
             android:shadowDx="0"
             android:shadowDy="2"
             android:shadowRadius="5"
             android:textColor="#FFFFFFFF"
-            android:textSize="34sp"
+            android:textSize="44sp"
             tools:targetApi="o" />
 
         <TextView
             android:id="@+id/widget_city"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="0.85"
-            android:autoSizeMaxTextSize="18sp"
+            android:layout_weight="0.8"
+            android:autoSizeMaxTextSize="20sp"
             android:autoSizeMinTextSize="9sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
@@ -71,8 +73,9 @@
         <LinearLayout
             android:id="@+id/widget_solar_container"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="0.7"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="2dp"
             android:gravity="start|center_vertical"
             android:soundEffectsEnabled="false"
             android:orientation="horizontal">
