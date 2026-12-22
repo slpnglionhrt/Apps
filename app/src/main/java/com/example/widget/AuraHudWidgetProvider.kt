@@ -64,7 +64,8 @@ class AuraHudWidgetProvider : AppWidgetProvider() {
             action == Intent.ACTION_BATTERY_OKAY ||
             action == AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED ||
             action == Intent.ACTION_TIMEZONE_CHANGED ||
-            action == Intent.ACTION_LOCALE_CHANGED
+            action == Intent.ACTION_LOCALE_CHANGED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED
 
         if (shouldRefresh) {
             val pendingResult = goAsync()

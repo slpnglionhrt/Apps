@@ -107,11 +107,11 @@ object WidgetUpdater {
 
             RemoteViews(
                 mapOf(
-                    SizeF(110f, 72f) to buildRemoteViews(context, R.layout.widget_hud_compact, snapshot, config, compactProfile, isCompact = true),
-                    SizeF(220f, 100f) to buildRemoteViews(context, R.layout.widget_hud_wide, snapshot, config, wideProfile, isCompact = false),
-                    SizeF(220f, 175f) to buildRemoteViews(context, R.layout.widget_hud_standard, snapshot, config, balancedProfile, isCompact = false),
-                    SizeF(240f, 250f) to buildRemoteViews(context, R.layout.widget_hud_expanded, snapshot, config, largeProfile, isCompact = false),
-                    SizeF(300f, 340f) to buildRemoteViews(context, R.layout.widget_hud_expanded, snapshot, config, xlProfile, isCompact = false)
+                    SizeF(110f, 72f) to buildRemoteViews(context, R.layout.widget_aurahud_compact, snapshot, config, compactProfile, isCompact = true),
+                    SizeF(220f, 100f) to buildRemoteViews(context, R.layout.widget_aurahud_wide, snapshot, config, wideProfile, isCompact = false),
+                    SizeF(220f, 175f) to buildRemoteViews(context, R.layout.widget_aurahud_standard, snapshot, config, balancedProfile, isCompact = false),
+                    SizeF(240f, 250f) to buildRemoteViews(context, R.layout.widget_aurahud_expanded, snapshot, config, largeProfile, isCompact = false),
+                    SizeF(300f, 340f) to buildRemoteViews(context, R.layout.widget_aurahud_expanded, snapshot, config, xlProfile, isCompact = false)
                 )
             )
         } else {
@@ -119,15 +119,15 @@ object WidgetUpdater {
             val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 260)
             val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280)
             val (layoutRes, isCompact) = when {
-                minWidth < 200 -> R.layout.widget_hud_compact to true
-                minHeight < 165 -> R.layout.widget_hud_wide to false
-                minHeight < 245 -> R.layout.widget_hud_standard to false
-                else -> R.layout.widget_hud_expanded to false
+                minWidth < 200 -> R.layout.widget_aurahud_compact to true
+                minHeight < 165 -> R.layout.widget_aurahud_wide to false
+                minHeight < 245 -> R.layout.widget_aurahud_standard to false
+                else -> R.layout.widget_aurahud_expanded to false
             }
             val defaultProfile = WidgetDimensionProfile(
                 braceHeightDp = 44f, braceWidthDp = 15f,
                 primaryStatRowHeightDp = 18f, secondaryStatRowHeightDp = 17f,
-                useWeightedStatRows = layoutRes == R.layout.widget_hud_wide
+                useWeightedStatRows = layoutRes == R.layout.widget_aurahud_wide
             )
             buildRemoteViews(context, layoutRes, snapshot, config, defaultProfile, isCompact)
         }
@@ -290,8 +290,10 @@ object WidgetUpdater {
             views.setViewVisibility(R.id.widget_uptime_storage, View.GONE)
         }
 
-        // No single-tap click handlers: prevents accidental opens; users open AuraHUD via
-        // the widget's native long-press Edit/Settings action (reconfigurable).
+        // Explicitly ensure root and alarm views are non-clickable so single taps never launch the app;
+        // users open AuraHUD via the widget's native long-press Edit/Settings action (reconfigurable).
+        views.setBoolean(R.id.widget_root, "setClickable", false)
+        views.setBoolean(R.id.widget_alarm, "setClickable", false)
         return views
     }
 }
