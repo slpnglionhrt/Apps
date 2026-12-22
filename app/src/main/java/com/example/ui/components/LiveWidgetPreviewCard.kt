@@ -326,7 +326,8 @@ private fun WidgetPreviewSurface(
             TelemetryFormatters.formatMemoryLine(it.memory, config.memoryUnit)
         }
     } ?: "RAM: -- / --"
-    val uptimeStorageLine = snapshot?.let { TelemetryFormatters.formatUptimeAndStorage(it.system) } ?: ""
+    val storageLine = snapshot?.let { TelemetryFormatters.formatStorageLine(it.system) } ?: ""
+    val uptimeLine = snapshot?.let { TelemetryFormatters.formatUptimeLine(it.system) } ?: ""
 
     Box(
         modifier = modifier
@@ -409,7 +410,8 @@ private fun WidgetPreviewSurface(
                         batteryLine = batteryLine,
                         chargingLine = chargingLine,
                         memoryLine = memoryLine,
-                        uptimeStorageLine = uptimeStorageLine,
+                        storageLine = storageLine,
+                        uptimeLine = uptimeLine,
                         primaryColor = primaryText,
                         secondaryColor = secondaryText,
                         chargeAccent = chargeAccent,
@@ -481,7 +483,8 @@ private fun WidgetPreviewSurface(
                         batteryLine = batteryLine,
                         chargingLine = chargingLine,
                         memoryLine = memoryLine,
-                        uptimeStorageLine = uptimeStorageLine,
+                        storageLine = storageLine,
+                        uptimeLine = uptimeLine,
                         primaryColor = primaryText,
                         secondaryColor = secondaryText,
                         chargeAccent = chargeAccent,
@@ -551,7 +554,8 @@ private fun WidgetPreviewSurface(
                             batteryLine = batteryLine,
                             chargingLine = chargingLine,
                             memoryLine = memoryLine,
-                            uptimeStorageLine = uptimeStorageLine,
+                            storageLine = storageLine,
+                            uptimeLine = uptimeLine,
                             primaryColor = primaryText,
                             secondaryColor = secondaryText,
                             chargeAccent = chargeAccent,
@@ -615,7 +619,8 @@ private fun WidgetPreviewSurface(
                         batteryLine = batteryLine,
                         chargingLine = chargingLine,
                         memoryLine = memoryLine,
-                        uptimeStorageLine = "",
+                        storageLine = "",
+                        uptimeLine = "",
                         primaryColor = primaryText,
                         secondaryColor = secondaryText,
                         chargeAccent = chargeAccent,
@@ -719,7 +724,8 @@ private fun TelemetryHudStack(
     batteryLine: String,
     chargingLine: String?,
     memoryLine: String,
-    uptimeStorageLine: String,
+    storageLine: String,
+    uptimeLine: String,
     primaryColor: Color,
     secondaryColor: Color,
     chargeAccent: Color,
@@ -743,6 +749,21 @@ private fun TelemetryHudStack(
                     fontWeight = FontWeight.Medium,
                     fontSize = fontSizeSp.sp,
                     color = primaryColor,
+                    shadow = textShadow
+                ),
+                textAlign = textAlign,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (config.showUptimeStorage && uptimeLine.isNotBlank()) {
+            Text(
+                text = uptimeLine,
+                style = TextStyle(
+                    fontFamily = PlusJakartaFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = (fontSizeSp - 0.8f).sp,
+                    color = secondaryColor.copy(alpha = 0.88f),
                     shadow = textShadow
                 ),
                 textAlign = textAlign,
@@ -780,6 +801,21 @@ private fun TelemetryHudStack(
                 )
             }
         }
+        if (config.showUptimeStorage && storageLine.isNotBlank()) {
+            Text(
+                text = storageLine,
+                style = TextStyle(
+                    fontFamily = PlusJakartaFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = (fontSizeSp - 0.8f).sp,
+                    color = secondaryColor.copy(alpha = 0.88f),
+                    shadow = textShadow
+                ),
+                textAlign = textAlign,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (config.showMemory) {
             Text(
                 text = memoryLine,
@@ -788,21 +824,6 @@ private fun TelemetryHudStack(
                     fontWeight = FontWeight.Normal,
                     fontSize = (fontSizeSp - 0.5f).sp,
                     color = secondaryColor,
-                    shadow = textShadow
-                ),
-                textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (config.showUptimeStorage && uptimeStorageLine.isNotBlank()) {
-            Text(
-                text = uptimeStorageLine,
-                style = TextStyle(
-                    fontFamily = PlusJakartaFontFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = (fontSizeSp - 0.8f).sp,
-                    color = secondaryColor.copy(alpha = 0.88f),
                     shadow = textShadow
                 ),
                 textAlign = textAlign,

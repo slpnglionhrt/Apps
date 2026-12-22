@@ -121,16 +121,37 @@ class WidgetRemoteViewsTest {
             val city = inflated.findViewById<TextView>(R.id.widget_city)
             val alarm = inflated.findViewById<TextView>(R.id.widget_alarm)
             val battery = inflated.findViewById<TextView>(R.id.widget_battery)
+            val storage = inflated.findViewById<TextView>(R.id.widget_storage)
+            val uptime = inflated.findViewById<TextView>(R.id.widget_uptime)
 
             // Every view explicitly binds the silent no-op broadcast PendingIntent so tapping
             // overrides launcher defaults & stale listeners without launching any Activity.
             assertTrue("Root should bind no-op click handler", root.hasOnClickListeners())
             assertTrue("Alarm should bind no-op click handler", alarm.hasOnClickListeners())
+            assertTrue("Storage should bind no-op click handler", storage.hasOnClickListeners())
+            assertTrue("Uptime should bind no-op click handler", uptime.hasOnClickListeners())
             assertFalse("Root should disable tap sound effects", root.isSoundEffectsEnabled)
             assertFalse("Alarm should disable tap sound effects", alarm.isSoundEffectsEnabled)
+            assertFalse("Storage should disable tap sound effects", storage.isSoundEffectsEnabled)
+            assertFalse("Uptime should disable tap sound effects", uptime.isSoundEffectsEnabled)
             assertEquals("Garden Grove", city.text.toString())
             assertEquals("Alarm Not Set", alarm.text.toString())
             assertEquals("⚡ Battery 78% 95°F", battery.text.toString())
+            assertEquals("SD: 346.0GB free / 473.0GB", storage.text.toString())
+            assertEquals("UT: 0d 00h 03m", uptime.text.toString())
+
+            val telemetryContainer = alarm.parent as android.view.ViewGroup
+            val memory = inflated.findViewById<TextView>(R.id.widget_memory)
+            assertEquals(
+                "Uptime should appear immediately after Alarm in layout $layoutRes",
+                telemetryContainer.indexOfChild(alarm) + 1,
+                telemetryContainer.indexOfChild(uptime)
+            )
+            assertEquals(
+                "RAM should appear at the bottom of the telemetry layout $layoutRes",
+                telemetryContainer.childCount - 1,
+                telemetryContainer.indexOfChild(memory)
+            )
 
             // Reapply cleanly (simulates in-place AppWidgetHostView update)
             remoteViews.reapply(context, inflated)

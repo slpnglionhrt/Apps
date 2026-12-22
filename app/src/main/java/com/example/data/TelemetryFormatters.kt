@@ -153,6 +153,10 @@ object TelemetryFormatters {
         return String.format(Locale.US, "%dd %02dh %02dm", days, hours, minutes)
     }
 
+    fun formatUptimeLine(system: SystemTelemetry): String {
+        return "UT: ${formatUptime(system.uptimeMillis)}"
+    }
+
     fun formatStorageLine(system: SystemTelemetry): String {
         val availGb = bytesToGb(system.storageAvailableBytes)
         val totalGb = bytesToGb(system.storageTotalBytes)
@@ -160,7 +164,7 @@ object TelemetryFormatters {
     }
 
     fun formatUptimeAndStorage(system: SystemTelemetry): String {
-        return "UT: ${formatUptime(system.uptimeMillis)} · ${formatStorageLine(system)}"
+        return "${formatUptimeLine(system)} · ${formatStorageLine(system)}"
     }
 
     fun formatAlarmLine(alarm: AlarmTelemetry): String {

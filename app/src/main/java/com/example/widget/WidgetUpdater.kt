@@ -189,7 +189,8 @@ object WidgetUpdater {
                 views.setViewLayoutHeight(R.id.widget_battery, profile.primaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
                 views.setViewLayoutHeight(R.id.widget_charging_detail, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
                 views.setViewLayoutHeight(R.id.widget_memory, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
-                views.setViewLayoutHeight(R.id.widget_uptime_storage, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
+                views.setViewLayoutHeight(R.id.widget_storage, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
+                views.setViewLayoutHeight(R.id.widget_uptime, profile.secondaryStatRowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
             }
         }
 
@@ -288,16 +289,24 @@ object WidgetUpdater {
             views.setViewVisibility(R.id.widget_memory, View.GONE)
         }
 
-        // Uptime & Storage (optional; always visible when enabled since auto-sizing prevents overflow)
+        // Uptime (immediately after Alarm) & Internal Storage as separate rows
         if (config.showUptimeStorage) {
-            views.setViewVisibility(R.id.widget_uptime_storage, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_storage, View.VISIBLE)
             views.setTextViewText(
-                R.id.widget_uptime_storage,
-                TelemetryFormatters.formatUptimeAndStorage(snapshot.system)
+                R.id.widget_storage,
+                TelemetryFormatters.formatStorageLine(snapshot.system)
             )
-            views.setTextColor(R.id.widget_uptime_storage, secondaryColor)
+            views.setTextColor(R.id.widget_storage, secondaryColor)
+
+            views.setViewVisibility(R.id.widget_uptime, View.VISIBLE)
+            views.setTextViewText(
+                R.id.widget_uptime,
+                TelemetryFormatters.formatUptimeLine(snapshot.system)
+            )
+            views.setTextColor(R.id.widget_uptime, secondaryColor)
         } else {
-            views.setViewVisibility(R.id.widget_uptime_storage, View.GONE)
+            views.setViewVisibility(R.id.widget_storage, View.GONE)
+            views.setViewVisibility(R.id.widget_uptime, View.GONE)
         }
 
         // Explicitly bind a silent, no-op broadcast PendingIntent to the root and all primary
@@ -314,7 +323,8 @@ object WidgetUpdater {
             R.id.widget_battery,
             R.id.widget_charging_detail,
             R.id.widget_memory,
-            R.id.widget_uptime_storage
+            R.id.widget_storage,
+            R.id.widget_uptime
         )
         for (viewId in nonInteractiveViewIds) {
             views.setOnClickPendingIntent(viewId, noOpPendingIntent)

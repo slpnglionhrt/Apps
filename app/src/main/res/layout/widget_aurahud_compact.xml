@@ -163,6 +163,29 @@
             tools:targetApi="o" />
 
         <TextView
+            android:id="@+id/widget_uptime"
+            android:layout_width="match_parent"
+            android:layout_height="12dp"
+            android:autoSizeMaxTextSize="9.5sp"
+            android:autoSizeMinTextSize="6.5sp"
+            android:autoSizeStepGranularity="1sp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="sans-serif"
+            android:soundEffectsEnabled="false"
+            android:gravity="start|center_vertical"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="#CC000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text=""
+            android:textColor="#E8FFFFFF"
+            android:textSize="9.5sp"
+            android:visibility="gone"
+            tools:targetApi="o" />
+
+        <TextView
             android:id="@+id/widget_battery"
             android:layout_width="match_parent"
             android:layout_height="14dp"
@@ -208,6 +231,29 @@
             tools:targetApi="o" />
 
         <TextView
+            android:id="@+id/widget_storage"
+            android:layout_width="match_parent"
+            android:layout_height="12dp"
+            android:autoSizeMaxTextSize="9.5sp"
+            android:autoSizeMinTextSize="6.5sp"
+            android:autoSizeStepGranularity="1sp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="sans-serif"
+            android:soundEffectsEnabled="false"
+            android:gravity="start|center_vertical"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="#CC000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text=""
+            android:textColor="#E8FFFFFF"
+            android:textSize="9.5sp"
+            android:visibility="gone"
+            tools:targetApi="o" />
+
+        <TextView
             android:id="@+id/widget_memory"
             android:layout_width="match_parent"
             android:layout_height="14dp"
@@ -227,29 +273,6 @@
             android:text="RAM: --"
             android:textColor="#F2FFFFFF"
             android:textSize="10sp"
-            tools:targetApi="o" />
-
-        <TextView
-            android:id="@+id/widget_uptime_storage"
-            android:layout_width="match_parent"
-            android:layout_height="13dp"
-            android:autoSizeMaxTextSize="9.5sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeStepGranularity="1sp"
-            android:autoSizeTextType="uniform"
-            android:fontFamily="sans-serif"
-            android:soundEffectsEnabled="false"
-            android:gravity="start|center_vertical"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:shadowColor="#CC000000"
-            android:shadowDx="0"
-            android:shadowDy="1"
-            android:shadowRadius="3"
-            android:text=""
-            android:textColor="#E8FFFFFF"
-            android:textSize="9.5sp"
-            android:visibility="gone"
             tools:targetApi="o" />
     </LinearLayout>
 
