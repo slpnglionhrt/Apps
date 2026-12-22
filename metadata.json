@@ -1,0 +1,6 @@
+{
+  "name": "AuraHUD",
+  "description": "Resizable home screen HUD widget displaying real-time city location, sunrise and sunset, alarm status, battery and charging telemetry, and memory usage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

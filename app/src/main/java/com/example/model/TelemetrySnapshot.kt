@@ -1,0 +1,79 @@
+package com.example.model
+
+enum class ChargeSource(val label: String) {
+    NONE("Battery"),
+    AC("AC"),
+    USB("USB"),
+    WIRELESS("Wireless"),
+    DOCK("Dock"),
+    OTHER("Power")
+}
+
+data class LocationTelemetry(
+    val cityName: String?,
+    val region: String?,
+    val latitude: Double?,
+    val longitude: Double?,
+    val isLiveLocation: Boolean,
+    val hasLocationPermission: Boolean,
+    val updatedAtMillis: Long
+)
+
+data class SolarTelemetry(
+    val sunriseMillis: Long?,
+    val sunsetMillis: Long?,
+    val solarNoonMillis: Long?,
+    val daylightDurationMinutes: Int?,
+    val sunProgress: Float,
+    val isDaytime: Boolean,
+    val isPolarDay: Boolean = false,
+    val isPolarNight: Boolean = false
+)
+
+data class AlarmTelemetry(
+    val isSet: Boolean,
+    val triggerTimeMillis: Long?,
+    val formattedShort: String,
+    val relativeCountdown: String?
+)
+
+data class BatteryTelemetry(
+    val percent: Int,
+    val tempCelsius: Float,
+    val tempFahrenheit: Float,
+    val voltageVolts: Float,
+    val isCharging: Boolean,
+    val isFull: Boolean,
+    val chargeSource: ChargeSource,
+    val currentNowMa: Int?,
+    val chargingWatts: Double?,
+    val chargingSpeedLabel: String,
+    val estimatedRemainingMillis: Long?,
+    val estimatedCompletionMillis: Long?,
+    val healthLabel: String
+)
+
+data class MemoryTelemetry(
+    val totalBytes: Long,
+    val availableBytes: Long,
+    val usedBytes: Long,
+    val usedPercent: Float,
+    val isLowMemory: Boolean
+)
+
+data class SystemTelemetry(
+    val uptimeMillis: Long,
+    val storageTotalBytes: Long,
+    val storageAvailableBytes: Long,
+    val storageUsedBytes: Long
+)
+
+data class TelemetrySnapshot(
+    val location: LocationTelemetry,
+    val solar: SolarTelemetry,
+    val alarm: AlarmTelemetry,
+    val battery: BatteryTelemetry,
+    val memory: MemoryTelemetry,
+    val system: SystemTelemetry,
+    val capturedAtMillis: Long = System.currentTimeMillis()
+)

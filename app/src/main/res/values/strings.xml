@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">AuraHUD</string>
+    <string name="widget_name">AuraHUD Live Telemetry</string>
+    <string name="widget_description">Resizable HUD showing city location, sunrise/sunset, alarm status, battery &amp; charging speed, and RAM usage.</string>
+
+    <string name="tab_studio">Live HUD</string>
+    <string name="tab_telemetry">Telemetry</string>
+    <string name="tab_customize">Customize</string>
+
+    <string name="pin_widget_button">Add to Home Screen</string>
+    <string name="pin_widget_requested">Widget placement requested on your home screen.</string>
+    <string name="pin_widget_manual_title">Add AuraHUD Widget</string>
+    <string name="pin_widget_manual_body">Long-press an empty space on your home screen, open Widgets, select AuraHUD, and drag any edge to resize it freely.</string>
+    <string name="action_refresh">Refresh now</string>
+    <string name="action_got_it">Got it</string>
+    <string name="action_grant_location">Enable Live City</string>
+    <string name="action_set_manual_city">Set City</string>
+    <string name="action_open_alarms">Open Alarms</string>
+    <string name="action_pick_backdrop">Test Wallpaper</string>
+    <string name="action_reset_backdrop">Default Scene</string>
+
+    <string name="alarm_not_set">Alarm Not Set</string>
+    <string name="alarm_on_prefix">Alarm</string>
+    <string name="location_permission_needed">Tap to enable live city</string>
+    <string name="location_resolving">Locating city…</string>
+    <string name="sunrise_label">Sunrise</string>
+    <string name="sunset_label">Sunset</string>
+    <string name="charging_estimating">Estimating time…</string>
+    <string name="charging_full">Fully Charged</string>
+</resources>
