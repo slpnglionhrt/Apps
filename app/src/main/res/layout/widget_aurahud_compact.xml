@@ -5,8 +5,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_transparent"
-    android:clickable="false"
+    android:clickable="true"
     android:focusable="false"
+    android:soundEffectsEnabled="false"
     android:orientation="vertical"
     android:padding="8dp">
 
@@ -84,13 +85,10 @@
             <TextView
                 android:id="@+id/widget_sunrise"
                 android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:autoSizeMaxTextSize="11sp"
-                android:autoSizeMinTextSize="7.5sp"
-                android:autoSizeStepGranularity="1sp"
-                android:autoSizeTextType="uniform"
+                android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-light"
                 android:gravity="center_vertical"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:paddingStart="3dp"
                 android:paddingEnd="3dp"
@@ -100,19 +98,15 @@
                 android:shadowRadius="3"
                 android:text="↑--:--"
                 android:textColor="#F5FFFFFF"
-                android:textSize="10.5sp"
-                tools:targetApi="o" />
+                android:textSize="10.5sp" />
 
             <TextView
                 android:id="@+id/widget_sunset"
                 android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:autoSizeMaxTextSize="11sp"
-                android:autoSizeMinTextSize="7.5sp"
-                android:autoSizeStepGranularity="1sp"
-                android:autoSizeTextType="uniform"
+                android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-light"
                 android:gravity="center_vertical"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:paddingEnd="3dp"
                 android:shadowColor="#B3000000"
@@ -121,8 +115,7 @@
                 android:shadowRadius="3"
                 android:text="↓--:--"
                 android:textColor="#F5FFFFFF"
-                android:textSize="10.5sp"
-                tools:targetApi="o" />
+                android:textSize="10.5sp" />
 
             <ImageView
                 android:id="@+id/widget_brace_right"

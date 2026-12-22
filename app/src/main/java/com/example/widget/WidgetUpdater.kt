@@ -19,9 +19,10 @@ import com.example.model.TelemetrySnapshot
 import com.example.model.TextTone
 import com.example.model.WidgetConfig
 
-private data class WidgetDimensionProfile(
+internal data class WidgetDimensionProfile(
     val braceHeightDp: Float,
     val braceWidthDp: Float,
+    val solarTextSp: Float,
     val primaryStatRowHeightDp: Float,
     val secondaryStatRowHeightDp: Float,
     val useWeightedStatRows: Boolean = false
@@ -84,24 +85,24 @@ object WidgetUpdater {
             // Let native TextView autoSizeTextType scale every line to fit width & height with ZERO truncation,
             // while switching layout geometry and gently scaling row/brace heights across resize buckets.
             val compactProfile = WidgetDimensionProfile(
-                braceHeightDp = 18f, braceWidthDp = 8f,
+                braceHeightDp = 18f, braceWidthDp = 8f, solarTextSp = 10.5f,
                 primaryStatRowHeightDp = 14f, secondaryStatRowHeightDp = 13f
             )
             val wideProfile = WidgetDimensionProfile(
-                braceHeightDp = 26f, braceWidthDp = 10f,
+                braceHeightDp = 28f, braceWidthDp = 10f, solarTextSp = 11.5f,
                 primaryStatRowHeightDp = 16f, secondaryStatRowHeightDp = 15f,
                 useWeightedStatRows = true
             )
             val balancedProfile = WidgetDimensionProfile(
-                braceHeightDp = 36f, braceWidthDp = 13f,
+                braceHeightDp = 38f, braceWidthDp = 13f, solarTextSp = 13.5f,
                 primaryStatRowHeightDp = 17f, secondaryStatRowHeightDp = 16f
             )
             val largeProfile = WidgetDimensionProfile(
-                braceHeightDp = 46f, braceWidthDp = 16f,
+                braceHeightDp = 46f, braceWidthDp = 16f, solarTextSp = 15.5f,
                 primaryStatRowHeightDp = 19f, secondaryStatRowHeightDp = 18f
             )
             val xlProfile = WidgetDimensionProfile(
-                braceHeightDp = 56f, braceWidthDp = 19f,
+                braceHeightDp = 54f, braceWidthDp = 18f, solarTextSp = 17.5f,
                 primaryStatRowHeightDp = 21f, secondaryStatRowHeightDp = 19.5f
             )
 
@@ -125,7 +126,7 @@ object WidgetUpdater {
                 else -> R.layout.widget_aurahud_expanded to false
             }
             val defaultProfile = WidgetDimensionProfile(
-                braceHeightDp = 44f, braceWidthDp = 15f,
+                braceHeightDp = 44f, braceWidthDp = 15f, solarTextSp = 15f,
                 primaryStatRowHeightDp = 18f, secondaryStatRowHeightDp = 17f,
                 useWeightedStatRows = layoutRes == R.layout.widget_aurahud_wide
             )
@@ -135,7 +136,7 @@ object WidgetUpdater {
         manager.updateAppWidget(appWidgetId, remoteViews)
     }
 
-    private fun buildRemoteViews(
+    internal fun buildRemoteViews(
         context: Context,
         layoutRes: Int,
         snapshot: TelemetrySnapshot,
@@ -224,6 +225,8 @@ object WidgetUpdater {
                 views.setTextViewText(R.id.widget_sunrise, sunriseLine)
                 views.setTextViewText(R.id.widget_sunset, sunsetLine)
             }
+            views.setTextViewTextSize(R.id.widget_sunrise, TypedValue.COMPLEX_UNIT_SP, profile.solarTextSp)
+            views.setTextViewTextSize(R.id.widget_sunset, TypedValue.COMPLEX_UNIT_SP, profile.solarTextSp)
             views.setTextColor(R.id.widget_sunrise, secondaryColor)
             views.setTextColor(R.id.widget_sunset, secondaryColor)
             views.setInt(R.id.widget_brace_left, "setColorFilter", secondaryColor)
@@ -290,10 +293,9 @@ object WidgetUpdater {
             views.setViewVisibility(R.id.widget_uptime_storage, View.GONE)
         }
 
-        // Explicitly ensure root and alarm views are non-clickable so single taps never launch the app;
-        // users open AuraHUD via the widget's native long-press Edit/Settings action (reconfigurable).
-        views.setBoolean(R.id.widget_root, "setClickable", false)
-        views.setBoolean(R.id.widget_alarm, "setClickable", false)
+        // No single-tap PendingIntents attached: widget_root silently absorbs single taps
+        // (clickable="true", soundEffectsEnabled="false", no click listener) so accidental taps
+        // never launch the app, while long-press works natively for resize/move/remove.
         return views
     }
 }

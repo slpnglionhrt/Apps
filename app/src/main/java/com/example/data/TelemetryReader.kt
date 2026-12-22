@@ -110,15 +110,15 @@ class TelemetryReader(
         val hasPerm = hasLocationPermission()
         val cached = configRepository.getCachedLocation()
 
-        // If user explicitly configured a manual city and has no live permission, or if manual override is set
-        if (config.manualCityName != null && config.manualLatitude != null && config.manualLongitude != null && !hasPerm) {
+        // Honor an explicitly pinned manual city until the user switches back to live GPS
+        if (config.manualCityName != null && config.manualLatitude != null && config.manualLongitude != null) {
             return LocationTelemetry(
                 cityName = config.manualCityName,
-                region = "Manual city",
+                region = "Pinned city",
                 latitude = config.manualLatitude,
                 longitude = config.manualLongitude,
                 isLiveLocation = false,
-                hasLocationPermission = false,
+                hasLocationPermission = hasPerm,
                 updatedAtMillis = System.currentTimeMillis()
             )
         }

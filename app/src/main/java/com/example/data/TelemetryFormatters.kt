@@ -30,18 +30,24 @@ object TelemetryFormatters {
 
     fun formatSolarTime(epochMillis: Long?, use24h: Boolean = false, timeZone: TimeZone = TimeZone.getDefault()): String {
         if (epochMillis == null) return "--:--"
+        val roundedMillis = roundToNearestMinute(epochMillis)
         val pattern = if (use24h) "HH:mm" else "h:mm"
         return SimpleDateFormat(pattern, Locale.getDefault()).apply {
             this.timeZone = timeZone
-        }.format(Date(epochMillis))
+        }.format(Date(roundedMillis))
     }
 
     fun formatSolarTimeWithAmPm(epochMillis: Long?, use24h: Boolean = false, timeZone: TimeZone = TimeZone.getDefault()): String {
         if (epochMillis == null) return "--:--"
+        val roundedMillis = roundToNearestMinute(epochMillis)
         val pattern = if (use24h) "HH:mm" else "h:mm a"
         return SimpleDateFormat(pattern, Locale.getDefault()).apply {
             this.timeZone = timeZone
-        }.format(Date(epochMillis))
+        }.format(Date(roundedMillis))
+    }
+
+    private fun roundToNearestMinute(epochMillis: Long): Long {
+        return kotlin.math.floor((epochMillis + 30_000.0) / 60_000.0).toLong() * 60_000L
     }
 
     fun formatDaylightDuration(minutes: Int?): String {

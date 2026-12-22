@@ -380,15 +380,21 @@ private fun WidgetPreviewSurface(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            SolarBraceBlock(
-                                sunriseText = sunrisePair.first,
-                                sunsetText = sunrisePair.second,
-                                textColor = secondaryText,
-                                textShadow = textShadow,
-                                braceHeight = braceHeight,
-                                fontSizeSp = solarSize,
-                                modifier = Modifier.align(Alignment.CenterHorizontally)
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Spacer(modifier = Modifier.weight(0.22f))
+                                SolarBraceBlock(
+                                    sunriseText = sunrisePair.first,
+                                    sunsetText = sunrisePair.second,
+                                    textColor = secondaryText,
+                                    textShadow = textShadow,
+                                    braceHeight = braceHeight,
+                                    fontSizeSp = solarSize
+                                )
+                                Spacer(modifier = Modifier.weight(0.78f))
+                            }
                         }
                     }
 

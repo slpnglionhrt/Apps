@@ -21,7 +21,7 @@
 
     <string name="alarm_not_set">Alarm Not Set</string>
     <string name="alarm_on_prefix">Alarm</string>
-    <string name="location_permission_needed">Tap to enable live city</string>
+    <string name="location_permission_needed">Open AuraHUD for live city</string>
     <string name="location_resolving">Locating city…</string>
     <string name="sunrise_label">Sunrise</string>
     <string name="sunset_label">Sunset</string>

@@ -7,16 +7,26 @@ import kotlin.math.acos
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * Pure offline NOAA Solar Calculation engine computing exact local sunrise, sunset,
+ * Pure offline two-pass NOAA Solar Calculation engine computing exact local sunrise, sunset,
  * solar noon, daylight duration, and real-time sun progress for any latitude/longitude.
+ *
+ * Uses UTC-midnight anchoring and separate sunrise/sunset Julian-century refinement passes
+ * for sub-minute accuracy year-round across equinoxes and DST transition dates.
  */
 object SolarCalculator {
 
     private const val ZENITH_OFFICIAL = 90.833 // Official sunrise/sunset including atmospheric refraction
+
+    private data class SolarAngles(
+        val declinationRad: Double,
+        val eqOfTimeMin: Double
+    )
 
     fun calculate(
         latitude: Double,
@@ -24,21 +34,93 @@ object SolarCalculator {
         nowMillis: Long = System.currentTimeMillis(),
         timeZone: TimeZone = TimeZone.getDefault()
     ): SolarTelemetry {
-        val cal = Calendar.getInstance(timeZone).apply {
+        val localCal = Calendar.getInstance(timeZone).apply {
             timeInMillis = nowMillis
-            set(Calendar.HOUR_OF_DAY, 12)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
+        }
+        val year = localCal.get(Calendar.YEAR)
+        val month = localCal.get(Calendar.MONTH) + 1
+        val day = localCal.get(Calendar.DAY_OF_MONTH)
+
+        // Anchor directly to 00:00:00 UTC of the local calendar date (immune to 23h/25h DST days)
+        val utcMidnightMillis = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(year, month - 1, day, 0, 0, 0)
             set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val jd0Utc = julianDayAtUtcMidnight(year, month, day)
+
+        // Pass 1: evaluate at approximate local solar noon (UTC) for this longitude
+        val approxNoonUtcMin = 720.0 - 4.0 * longitude
+        val noonAngles = computeSolarAngles(jd0Utc + approxNoonUtcMin / 1440.0)
+        val solarNoonUtcMin = 720.0 - 4.0 * longitude - noonAngles.eqOfTimeMin
+        val solarNoonMillis = utcMidnightMillis + (solarNoonUtcMin * 60_000.0).roundToLong()
+
+        val latRad = Math.toRadians(latitude.coerceIn(-89.9, 89.9))
+        val cosHaNoon = computeCosHourAngle(latRad, noonAngles.declinationRad)
+
+        if (cosHaNoon > 1.0) {
+            return SolarTelemetry(
+                sunriseMillis = null,
+                sunsetMillis = null,
+                solarNoonMillis = solarNoonMillis,
+                daylightDurationMinutes = 0,
+                sunProgress = 0f,
+                isDaytime = false,
+                isPolarNight = true
+            )
+        }
+        if (cosHaNoon < -1.0) {
+            return SolarTelemetry(
+                sunriseMillis = null,
+                sunsetMillis = null,
+                solarNoonMillis = solarNoonMillis,
+                daylightDurationMinutes = 1440,
+                sunProgress = 0.5f,
+                isDaytime = true,
+                isPolarDay = true
+            )
         }
 
-        val year = cal.get(Calendar.YEAR)
-        val month = cal.get(Calendar.MONTH) + 1
-        val day = cal.get(Calendar.DAY_OF_MONTH)
-        val tzOffsetHours = timeZone.getOffset(cal.timeInMillis) / 3_600_000.0
+        val haNoonDeg = Math.toDegrees(acos(cosHaNoon))
+        val sunriseEstUtcMin = solarNoonUtcMin - haNoonDeg * 4.0
+        val sunsetEstUtcMin = solarNoonUtcMin + haNoonDeg * 4.0
 
-        val jdNoonUtc = julianDay(year, month, day) - tzOffsetHours / 24.0
-        val jc = (jdNoonUtc - 2451545.0) / 36525.0
+        // Pass 2: refine solar declination & equation of time at the actual sunrise & sunset instants
+        val sunriseAngles = computeSolarAngles(jd0Utc + sunriseEstUtcMin / 1440.0)
+        val cosHaSunrise = computeCosHourAngle(latRad, sunriseAngles.declinationRad).coerceIn(-1.0, 1.0)
+        val sunriseUtcMin = 720.0 - 4.0 * longitude - sunriseAngles.eqOfTimeMin -
+            Math.toDegrees(acos(cosHaSunrise)) * 4.0
+
+        val sunsetAngles = computeSolarAngles(jd0Utc + sunsetEstUtcMin / 1440.0)
+        val cosHaSunset = computeCosHourAngle(latRad, sunsetAngles.declinationRad).coerceIn(-1.0, 1.0)
+        val sunsetUtcMin = 720.0 - 4.0 * longitude - sunsetAngles.eqOfTimeMin +
+            Math.toDegrees(acos(cosHaSunset)) * 4.0
+
+        val sunriseMillis = utcMidnightMillis + (sunriseUtcMin * 60_000.0).roundToLong()
+        val sunsetMillis = utcMidnightMillis + (sunsetUtcMin * 60_000.0).roundToLong()
+        val daylightMinutes = ((sunsetMillis - sunriseMillis) / 60_000.0).roundToInt().coerceAtLeast(0)
+
+        val isDaytime = nowMillis in sunriseMillis..sunsetMillis
+        val progress = when {
+            nowMillis <= sunriseMillis -> 0f
+            nowMillis >= sunsetMillis -> 1f
+            sunsetMillis > sunriseMillis -> ((nowMillis - sunriseMillis).toFloat() / (sunsetMillis - sunriseMillis).toFloat()).coerceIn(0f, 1f)
+            else -> 0f
+        }
+
+        return SolarTelemetry(
+            sunriseMillis = sunriseMillis,
+            sunsetMillis = sunsetMillis,
+            solarNoonMillis = solarNoonMillis,
+            daylightDurationMinutes = daylightMinutes,
+            sunProgress = progress,
+            isDaytime = isDaytime
+        )
+    }
+
+    private fun computeSolarAngles(jdUtc: Double): SolarAngles {
+        val jc = (jdUtc - 2451545.0) / 36525.0
 
         val geomMeanLongSunDeg = (280.46646 + jc * (36000.76983 + jc * 0.0003032)).mod(360.0)
         val geomMeanAnomSunDeg = 357.52911 + jc * (35999.05029 - 0.0001537 * jc)
@@ -67,72 +149,15 @@ object SolarCalculator {
                 1.25 * eccentEarthOrbit * eccentEarthOrbit * sin(2.0 * anomRad)
         )
 
-        val latRad = Math.toRadians(latitude.coerceIn(-89.9, 89.9))
-        val cosHa = (cos(Math.toRadians(ZENITH_OFFICIAL)) / (cos(latRad) * cos(sunDeclinRad))) -
-            tan(latRad) * tan(sunDeclinRad)
-
-        val startOfDayCal = Calendar.getInstance(timeZone).apply {
-            timeInMillis = nowMillis
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val dayStartMillis = startOfDayCal.timeInMillis
-
-        val solarNoonMinutes = 720.0 - 4.0 * longitude - eqOfTimeMin + tzOffsetHours * 60.0
-        val solarNoonMillis = dayStartMillis + (solarNoonMinutes * 60_000.0).toLong()
-
-        if (cosHa > 1.0) {
-            return SolarTelemetry(
-                sunriseMillis = null,
-                sunsetMillis = null,
-                solarNoonMillis = solarNoonMillis,
-                daylightDurationMinutes = 0,
-                sunProgress = 0f,
-                isDaytime = false,
-                isPolarNight = true
-            )
-        }
-        if (cosHa < -1.0) {
-            return SolarTelemetry(
-                sunriseMillis = null,
-                sunsetMillis = null,
-                solarNoonMillis = solarNoonMillis,
-                daylightDurationMinutes = 1440,
-                sunProgress = 0.5f,
-                isDaytime = true,
-                isPolarDay = true
-            )
-        }
-
-        val haDeg = Math.toDegrees(acos(cosHa))
-        val sunriseMinutes = solarNoonMinutes - haDeg * 4.0
-        val sunsetMinutes = solarNoonMinutes + haDeg * 4.0
-
-        val sunriseMillis = dayStartMillis + (sunriseMinutes * 60_000.0).toLong()
-        val sunsetMillis = dayStartMillis + (sunsetMinutes * 60_000.0).toLong()
-        val daylightMinutes = (sunsetMinutes - sunriseMinutes).toInt().coerceAtLeast(0)
-
-        val isDaytime = nowMillis in sunriseMillis..sunsetMillis
-        val progress = when {
-            nowMillis <= sunriseMillis -> 0f
-            nowMillis >= sunsetMillis -> 1f
-            sunsetMillis > sunriseMillis -> ((nowMillis - sunriseMillis).toFloat() / (sunsetMillis - sunriseMillis).toFloat()).coerceIn(0f, 1f)
-            else -> 0f
-        }
-
-        return SolarTelemetry(
-            sunriseMillis = sunriseMillis,
-            sunsetMillis = sunsetMillis,
-            solarNoonMillis = solarNoonMillis,
-            daylightDurationMinutes = daylightMinutes,
-            sunProgress = progress,
-            isDaytime = isDaytime
-        )
+        return SolarAngles(declinationRad = sunDeclinRad, eqOfTimeMin = eqOfTimeMin)
     }
 
-    private fun julianDay(year: Int, month: Int, day: Int): Double {
+    private fun computeCosHourAngle(latRad: Double, declinationRad: Double): Double {
+        return (cos(Math.toRadians(ZENITH_OFFICIAL)) / (cos(latRad) * cos(declinationRad))) -
+            tan(latRad) * tan(declinationRad)
+    }
+
+    private fun julianDayAtUtcMidnight(year: Int, month: Int, day: Int): Double {
         var y = year
         var m = month
         if (m <= 2) {

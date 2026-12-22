@@ -20,7 +20,7 @@ import java.util.TimeZone
 class SolarAndFormattersTest {
 
     @Test
-    fun solarCalculator_gardenGroveWinterSolstice_matchesExpectedTimes() {
+    fun solarCalculator_gardenGroveWinterSolstice_matchesNoaaTimes() {
         val tz = TimeZone.getTimeZone("America/Los_Angeles")
         val cal = Calendar.getInstance(tz).apply {
             set(2026, Calendar.DECEMBER, 21, 15, 56, 0)
@@ -37,14 +37,53 @@ class SolarAndFormattersTest {
         assertNotNull(solar.sunsetMillis)
         assertTrue(solar.isDaytime)
 
-        val sunriseCal = Calendar.getInstance(tz).apply { timeInMillis = solar.sunriseMillis!! }
-        val sunsetCal = Calendar.getInstance(tz).apply { timeInMillis = solar.sunsetMillis!! }
+        // Official NOAA Garden Grove Dec 21, 2026: Sunrise 6:53 AM PST, Sunset 4:47 PM PST
+        val sunriseFormatted = TelemetryFormatters.formatSolarTime(solar.sunriseMillis, use24h = false, timeZone = tz)
+        val sunsetFormatted = TelemetryFormatters.formatSolarTime(solar.sunsetMillis, use24h = false, timeZone = tz)
+        assertTrue("Expected ~6:53-6:54, got $sunriseFormatted", sunriseFormatted in setOf("6:53", "6:54"))
+        assertTrue("Expected ~4:46-4:47, got $sunsetFormatted", sunsetFormatted in setOf("4:46", "4:47"))
+    }
 
-        // Garden Grove Dec 21: Sunrise ~6:51-6:55 AM, Sunset ~4:46-4:50 PM
-        assertEquals(6, sunriseCal.get(Calendar.HOUR_OF_DAY))
-        assertTrue("Sunrise minute=${sunriseCal.get(Calendar.MINUTE)}", sunriseCal.get(Calendar.MINUTE) in 48..57)
-        assertEquals(16, sunsetCal.get(Calendar.HOUR_OF_DAY))
-        assertTrue("Sunset minute=${sunsetCal.get(Calendar.MINUTE)}", sunsetCal.get(Calendar.MINUTE) in 44..52)
+    @Test
+    fun solarCalculator_gardenGroveSummerSolsticeAndDstTransition_matchesNoaaTimes() {
+        val tz = TimeZone.getTimeZone("America/Los_Angeles")
+
+        // Summer solstice: June 21, 2026 (PDT) -> NOAA Sunrise ~5:41-5:42 AM, Sunset ~8:05-8:06 PM
+        val summerCal = Calendar.getInstance(tz).apply {
+            set(2026, Calendar.JUNE, 21, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val summerSolar = SolarCalculator.calculate(33.7743, -117.9379, summerCal.timeInMillis, tz)
+        val summerRise = TelemetryFormatters.formatSolarTime(summerSolar.sunriseMillis, use24h = false, timeZone = tz)
+        val summerSet = TelemetryFormatters.formatSolarTime(summerSolar.sunsetMillis, use24h = false, timeZone = tz)
+        assertTrue("Expected ~5:41-5:42, got $summerRise", summerRise in setOf("5:41", "5:42"))
+        assertTrue("Expected ~8:05-8:06, got $summerSet", summerSet in setOf("8:05", "8:06"))
+
+        // Spring DST change day: March 8, 2026 -> must NOT shift by 1 hour (NOAA Sunrise 7:11 AM PDT, Sunset 6:54 PM PDT)
+        val dstCal = Calendar.getInstance(tz).apply {
+            set(2026, Calendar.MARCH, 8, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val dstSolar = SolarCalculator.calculate(33.7743, -117.9379, dstCal.timeInMillis, tz)
+        val dstRise = TelemetryFormatters.formatSolarTime(dstSolar.sunriseMillis, use24h = false, timeZone = tz)
+        val dstSet = TelemetryFormatters.formatSolarTime(dstSolar.sunsetMillis, use24h = false, timeZone = tz)
+        assertTrue("Expected ~7:11-7:12, got $dstRise", dstRise in setOf("7:11", "7:12"))
+        assertTrue("Expected ~6:53-6:54, got $dstSet", dstSet in setOf("6:53", "6:54"))
+    }
+
+    @Test
+    fun formatSolarTime_roundsToNearestMinute() {
+        val tz = TimeZone.getTimeZone("UTC")
+        val t45s = Calendar.getInstance(tz).apply {
+            set(2026, Calendar.DECEMBER, 21, 6, 53, 45)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val t15s = Calendar.getInstance(tz).apply {
+            set(2026, Calendar.DECEMBER, 21, 6, 53, 15)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        assertEquals("6:54", TelemetryFormatters.formatSolarTime(t45s, use24h = false, timeZone = tz))
+        assertEquals("6:53", TelemetryFormatters.formatSolarTime(t15s, use24h = false, timeZone = tz))
     }
 
     @Test
