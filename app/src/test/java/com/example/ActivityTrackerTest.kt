@@ -56,4 +56,12 @@ class ActivityTrackerTest {
         assertEquals("3.04 mi", TelemetryFormatters.formatDistanceWithUnit(meters, DistanceUnit.MILES))
         assertEquals("4.89 km", TelemetryFormatters.formatDistanceWithUnit(meters, DistanceUnit.KILOMETERS))
     }
+
+    @Test
+    fun healthConnectCaloriesResolver_prefersActiveThenTotalAndClampsZero() {
+        assertEquals(312, com.example.data.HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1850.0, activeCaloriesKcal = 312.4))
+        assertEquals(1850, com.example.data.HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1850.2, activeCaloriesKcal = null))
+        assertEquals(1420, com.example.data.HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1420.0, activeCaloriesKcal = 0.0))
+        assertEquals(0, com.example.data.HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = null, activeCaloriesKcal = null))
+    }
 }

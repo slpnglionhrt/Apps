@@ -34,7 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddToHomeScreen
+import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Tune
@@ -80,10 +80,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
+import com.example.data.HealthConnectReader
+import com.example.model.ActivityDataSource
 import com.example.model.ActivityTelemetry
+import com.example.model.HealthConnectStatus
 import com.example.ui.components.ActivityTelemetryCard
 import com.example.ui.components.AlarmStatusCard
 import com.example.ui.components.BatteryChargingCard
@@ -139,11 +143,56 @@ fun AuraHudApp(
         viewModel.onActivityPermissionResult(granted)
     }
 
+    val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { grantedPermissions ->
+        viewModel.onHealthConnectPermissionsResult(grantedPermissions)
+    }
+
     val onRequestActivityPermission: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
         } else {
             viewModel.onActivityPermissionResult(true)
+        }
+    }
+
+    val onInstallHealthConnect: () -> Unit = {
+        runCatching {
+            context.startActivity(HealthConnectReader.buildInstallOrUpdateIntent())
+        }.onFailure {
+            scope.launch {
+                snackbarHostState.showSnackbar("Open Google Play Store to install or update Health Connect.")
+            }
+        }
+    }
+
+    val onOpenHealthConnectSettings: () -> Unit = {
+        runCatching {
+            context.startActivity(HealthConnectReader.buildOpenHealthConnectSettingsIntent())
+        }.onFailure {
+            scope.launch {
+                snackbarHostState.showSnackbar("Open Settings → Health Connect to manage permissions.")
+            }
+        }
+    }
+
+    val onConnectHealthConnect: () -> Unit = {
+        when (HealthConnectReader.getStatus(context)) {
+            HealthConnectStatus.AVAILABLE -> {
+                val permissions = HealthConnectReader.getPermissionsToRequest(context)
+                runCatching {
+                    healthConnectPermissionLauncher.launch(permissions)
+                }.onFailure {
+                    onOpenHealthConnectSettings()
+                }
+            }
+            HealthConnectStatus.UPDATE_REQUIRED -> onInstallHealthConnect()
+            HealthConnectStatus.UNAVAILABLE -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Health Connect is unavailable on this device. Switch to Device Sensor in Customize.")
+                }
+            }
         }
     }
 
@@ -391,7 +440,7 @@ fun AuraHudApp(
                                             .testTag("pin_widget_button")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.AddToHomeScreen,
+                                            imageVector = Icons.AutoMirrored.Filled.AddToHomeScreen,
                                             contentDescription = null,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -408,7 +457,12 @@ fun AuraHudApp(
                                         activity = uiState.snapshot?.activity ?: ActivityTelemetry(),
                                         config = uiState.config,
                                         onPinFitnessWidget = onPinFitnessWidgetClick,
-                                        onRequestActivityPermission = onRequestActivityPermission
+                                        onConnectHealthConnect = onConnectHealthConnect,
+                                        onInstallHealthConnect = onInstallHealthConnect,
+                                        onRequestDeviceSensorPermission = onRequestActivityPermission,
+                                        onSwitchToDeviceSensor = {
+                                            viewModel.setActivityDataSource(ActivityDataSource.DEVICE_SENSOR)
+                                        }
                                     )
                                 }
 
@@ -447,7 +501,10 @@ fun AuraHudApp(
                                         ActivityTelemetryCard(
                                             activity = snap.activity,
                                             config = uiState.config,
-                                            onRequestActivityPermission = onRequestActivityPermission
+                                            onConnectHealthConnect = onConnectHealthConnect,
+                                            onInstallHealthConnect = onInstallHealthConnect,
+                                            onRequestDeviceSensorPermission = onRequestActivityPermission,
+                                            onOpenHealthConnectSettings = onOpenHealthConnectSettings
                                         )
                                     }
                                     item(key = "loc_solar") {
@@ -502,12 +559,17 @@ fun AuraHudApp(
                                 item(key = "customize_controls") {
                                     CustomizePanel(
                                         config = uiState.config,
+                                        activity = uiState.snapshot?.activity ?: ActivityTelemetry(),
                                         onClockStyleChange = viewModel::setClockStyle,
                                         onTempUnitChange = viewModel::setTempUnit,
                                         onMemoryUnitChange = viewModel::setMemoryUnit,
                                         onDistanceUnitChange = viewModel::setDistanceUnit,
                                         onSurfaceStyleChange = viewModel::setSurfaceStyle,
                                         onTextToneChange = viewModel::setTextTone,
+                                        onFitnessSurfaceStyleChange = viewModel::setFitnessSurfaceStyle,
+                                        onFitnessTextToneChange = viewModel::setFitnessTextTone,
+                                        onFitnessAccentStyleChange = viewModel::setFitnessAccentStyle,
+                                        onActivityDataSourceChange = viewModel::setActivityDataSource,
                                         onShowClockChange = viewModel::setShowClock,
                                         onShowLocationSolarChange = viewModel::setShowLocationSolar,
                                         onShowAlarmChange = viewModel::setShowAlarm,

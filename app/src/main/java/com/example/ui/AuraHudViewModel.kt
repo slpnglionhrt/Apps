@@ -11,10 +11,13 @@ import android.hardware.SensorManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActivityTracker
+import com.example.data.HealthConnectReader
 import com.example.data.TelemetryReader
 import com.example.data.WidgetConfigRepository
+import com.example.model.ActivityDataSource
 import com.example.model.ClockStyle
 import com.example.model.DistanceUnit
+import com.example.model.FitnessAccentStyle
 import com.example.model.MemoryUnit
 import com.example.model.SurfaceStyle
 import com.example.model.TelemetryLine
@@ -74,6 +77,7 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent?) {
                 val rawCounter = event?.values?.firstOrNull()?.toLong() ?: return
+                if (_uiState.value.config.activityDataSource != ActivityDataSource.DEVICE_SENSOR) return
                 viewModelScope.launch {
                     val activity = ActivityTracker.recordLiveSensorCounter(app, configRepository, rawCounter)
                     _uiState.update { state ->
@@ -186,13 +190,25 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
             registerLiveStepSensor()
             refreshNow(requestFreshLocation = false, pushToWidgets = true)
             _uiState.update {
-                it.copy(statusBanner = "Step counter enabled for your 3×1 Activity widget.")
+                it.copy(statusBanner = "Device step sensor enabled for your 3×1 Activity widget.")
             }
         } else {
             _uiState.update {
-                it.copy(statusBanner = "Physical activity permission is needed to track daily steps, calories, and distance.")
+                it.copy(statusBanner = "Physical activity permission is needed to use the device step sensor.")
             }
         }
+    }
+
+    fun onHealthConnectPermissionsResult(grantedPermissions: Set<String>) {
+        val hasCore = grantedPermissions.any { it in HealthConnectReader.FOREGROUND_PERMISSIONS }
+        val hasBg = HealthConnectReader.READ_BACKGROUND_PERMISSION in grantedPermissions
+        refreshNow(requestFreshLocation = false, pushToWidgets = true)
+        val message = when {
+            hasCore && hasBg -> "Health Connect linked with background widget sync."
+            hasCore -> "Health Connect connected for your 3×1 Activity widget."
+            else -> "Health Connect access not granted. You can grant it anytime or switch to Device Sensor."
+        }
+        _uiState.update { it.copy(statusBanner = message) }
     }
 
     fun searchAndSetManualCity(cityQuery: String, onSuccess: () -> Unit) {
@@ -247,6 +263,15 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     fun setDistanceUnit(unit: DistanceUnit) = updateConfigAndWidgets { it.copy(distanceUnit = unit) }
     fun setSurfaceStyle(style: SurfaceStyle) = updateConfigAndWidgets { it.copy(surfaceStyle = style) }
     fun setTextTone(tone: TextTone) = updateConfigAndWidgets { it.copy(textTone = tone) }
+    fun setFitnessSurfaceStyle(style: SurfaceStyle) = updateConfigAndWidgets { it.copy(fitnessSurfaceStyle = style) }
+    fun setFitnessTextTone(tone: TextTone) = updateConfigAndWidgets { it.copy(fitnessTextTone = tone) }
+    fun setFitnessAccentStyle(style: FitnessAccentStyle) = updateConfigAndWidgets { it.copy(fitnessAccentStyle = style) }
+    fun setActivityDataSource(source: ActivityDataSource) {
+        updateConfigAndWidgets { it.copy(activityDataSource = source) }
+        if (source == ActivityDataSource.DEVICE_SENSOR) {
+            registerLiveStepSensor()
+        }
+    }
     fun setShowClock(show: Boolean) = updateConfigAndWidgets { it.copy(showClock = show) }
     fun setShowLocationSolar(show: Boolean) = updateConfigAndWidgets { it.copy(showLocationSolar = show) }
     fun setShowAlarm(show: Boolean) = updateConfigAndWidgets { it.copy(showAlarm = show) }

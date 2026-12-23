@@ -70,12 +70,23 @@ data class SystemTelemetry(
     val storageUsedBytes: Long
 )
 
+enum class HealthConnectStatus {
+    AVAILABLE,
+    UPDATE_REQUIRED,
+    UNAVAILABLE
+}
+
 data class ActivityTelemetry(
     val stepsToday: Long = 0L,
     val caloriesKcal: Int = 0,
     val distanceMeters: Double = 0.0,
     val hasPermission: Boolean = false,
-    val hasStepSensor: Boolean = true
+    val hasAllHealthPermissions: Boolean = false,
+    val hasBackgroundPermission: Boolean = false,
+    val supportsBackgroundRead: Boolean = false,
+    val hasStepSensor: Boolean = true,
+    val dataSource: ActivityDataSource = ActivityDataSource.HEALTH_CONNECT,
+    val healthConnectStatus: HealthConnectStatus = HealthConnectStatus.AVAILABLE
 )
 
 data class TelemetrySnapshot(

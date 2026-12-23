@@ -279,11 +279,13 @@ private fun WidgetPreviewSurface(
         SurfaceStyle.TRANSPARENT -> Color.Transparent
         SurfaceStyle.FROSTED_GLASS -> Color(0x6E0E1916)
         SurfaceStyle.OBSIDIAN -> Color(0xDE0B1412)
+        SurfaceStyle.LIGHT_GLASS -> Color(0xD8F2F6F4)
     }
     val borderColor = when (config.surfaceStyle) {
         SurfaceStyle.TRANSPARENT -> Color.White.copy(alpha = 0.14f)
         SurfaceStyle.FROSTED_GLASS -> Color.White.copy(alpha = 0.22f)
         SurfaceStyle.OBSIDIAN -> Color(0x45B9E0CE)
+        SurfaceStyle.LIGHT_GLASS -> Color.White.copy(alpha = 0.55f)
     }
 
     val primaryText = when (config.textTone) {

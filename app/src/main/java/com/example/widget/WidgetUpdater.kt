@@ -20,6 +20,7 @@ import com.example.data.WidgetConfigRepository
 import com.example.model.ActivityTelemetry
 import com.example.model.ClockStyle
 import com.example.model.DistanceUnit
+import com.example.model.FitnessAccentStyle
 import com.example.model.SurfaceStyle
 import com.example.model.TelemetryLine
 import com.example.model.TelemetrySnapshot
@@ -95,7 +96,7 @@ object WidgetUpdater {
                 isActivelyCharging = snapshot.battery.isCharging && !snapshot.battery.isFull
             )
         } else {
-            val activity = ActivityTracker.readActivity(context, repo)
+            val activity = ActivityTracker.readActivity(context, repo, config.activityDataSource)
             for (appWidgetId in fitnessIds) {
                 val fitnessViews = buildFitnessRemoteViews(context, activity, config)
                 manager.updateAppWidget(appWidgetId, fitnessViews)
@@ -115,7 +116,7 @@ object WidgetUpdater {
         }
         val repo = WidgetConfigRepository(context)
         val config = repo.getConfig()
-        val activity = ActivityTracker.readActivity(context, repo)
+        val activity = ActivityTracker.readActivity(context, repo, config.activityDataSource)
         for (appWidgetId in fitnessIds) {
             val fitnessViews = buildFitnessRemoteViews(context, activity, config)
             manager.updateAppWidget(appWidgetId, fitnessViews)
@@ -127,7 +128,7 @@ object WidgetUpdater {
         val manager = AppWidgetManager.getInstance(context)
         val repo = WidgetConfigRepository(context)
         val config = repo.getConfig()
-        val activity = ActivityTracker.readActivity(context, repo)
+        val activity = ActivityTracker.readActivity(context, repo, config.activityDataSource)
         val fitnessViews = buildFitnessRemoteViews(context, activity, config)
         manager.updateAppWidget(appWidgetId, fitnessViews)
     }
@@ -223,11 +224,7 @@ object WidgetUpdater {
         val views = RemoteViews(context.packageName, layoutRes)
 
         // Surface background
-        val bgRes = when (config.surfaceStyle) {
-            SurfaceStyle.TRANSPARENT -> R.drawable.widget_bg_transparent
-            SurfaceStyle.FROSTED_GLASS -> R.drawable.widget_bg_frosted
-            SurfaceStyle.OBSIDIAN -> R.drawable.widget_bg_obsidian
-        }
+        val bgRes = surfaceBackgroundRes(config.surfaceStyle)
         views.setInt(R.id.widget_root, "setBackgroundResource", bgRes)
 
         // Text colors
@@ -428,38 +425,41 @@ object WidgetUpdater {
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_fitness_3x1)
 
-        val bgRes = when (config.surfaceStyle) {
-            SurfaceStyle.TRANSPARENT -> R.drawable.widget_bg_transparent
-            SurfaceStyle.FROSTED_GLASS -> R.drawable.widget_bg_frosted
-            SurfaceStyle.OBSIDIAN -> R.drawable.widget_bg_obsidian
-        }
+        val bgRes = surfaceBackgroundRes(config.fitnessSurfaceStyle)
         views.setInt(R.id.fitness_widget_root, "setBackgroundResource", bgRes)
 
-        val primaryColor = when (config.textTone) {
+        val primaryColor = when (config.fitnessTextTone) {
             TextTone.PURE_WHITE -> Color.parseColor("#FFFFFFFF")
             TextTone.WARM_IVORY -> Color.parseColor("#FFFFF4DF")
             TextTone.INK_DARK -> Color.parseColor("#FF14211D")
         }
-        val secondaryColor = when (config.textTone) {
+        val secondaryColor = when (config.fitnessTextTone) {
             TextTone.PURE_WHITE -> Color.parseColor("#E6FFFFFF")
             TextTone.WARM_IVORY -> Color.parseColor("#E6F6E5C5")
             TextTone.INK_DARK -> Color.parseColor("#D91A2A25")
         }
-        val dividerColor = when (config.textTone) {
+        val dividerColor = when (config.fitnessTextTone) {
             TextTone.INK_DARK -> Color.parseColor("#3314211D")
             else -> Color.parseColor("#38FFFFFF")
         }
-        val stepsTint = when (config.textTone) {
-            TextTone.INK_DARK -> Color.parseColor("#FF16794B")
-            else -> Color.parseColor("#FF6BE2A8")
-        }
-        val caloriesTint = when (config.textTone) {
-            TextTone.INK_DARK -> Color.parseColor("#FFB55E00")
-            else -> Color.parseColor("#FFF4B860")
-        }
-        val distanceTint = when (config.textTone) {
-            TextTone.INK_DARK -> Color.parseColor("#FF1A6FA8")
-            else -> Color.parseColor("#FF7CCBF7")
+        val isDarkText = config.fitnessTextTone == TextTone.INK_DARK
+        val (stepsTint, caloriesTint, distanceTint) = when (config.fitnessAccentStyle) {
+            FitnessAccentStyle.VIVID -> if (isDarkText) {
+                Triple(Color.parseColor("#FF16794B"), Color.parseColor("#FFB55E00"), Color.parseColor("#FF1A6FA8"))
+            } else {
+                Triple(Color.parseColor("#FF6BE2A8"), Color.parseColor("#FFF4B860"), Color.parseColor("#FF7CCBF7"))
+            }
+            FitnessAccentStyle.MONOCHROME -> Triple(secondaryColor, secondaryColor, secondaryColor)
+            FitnessAccentStyle.BOTANICAL -> if (isDarkText) {
+                Triple(Color.parseColor("#FF1D6B4A"), Color.parseColor("#FF3C7A57"), Color.parseColor("#FF2A6F68"))
+            } else {
+                Triple(Color.parseColor("#FF80E2B5"), Color.parseColor("#FFA6E3A1"), Color.parseColor("#FF79D8C8"))
+            }
+            FitnessAccentStyle.SUNSET -> if (isDarkText) {
+                Triple(Color.parseColor("#FFB34B2E"), Color.parseColor("#FFB55E00"), Color.parseColor("#FF9E6B15"))
+            } else {
+                Triple(Color.parseColor("#FFFF9B7A"), Color.parseColor("#FFF4B860"), Color.parseColor("#FFFFD57E"))
+            }
         }
 
         val stepsText = if (activity.hasPermission) {
@@ -517,6 +517,13 @@ object WidgetUpdater {
             views.setOnClickPendingIntent(viewId, noOpPendingIntent)
         }
         return views
+    }
+
+    internal fun surfaceBackgroundRes(style: SurfaceStyle): Int = when (style) {
+        SurfaceStyle.TRANSPARENT -> R.drawable.widget_bg_transparent
+        SurfaceStyle.FROSTED_GLASS -> R.drawable.widget_bg_frosted
+        SurfaceStyle.OBSIDIAN -> R.drawable.widget_bg_obsidian
+        SurfaceStyle.LIGHT_GLASS -> R.drawable.widget_bg_light_frosted
     }
 
     internal fun buildNoOpPendingIntent(context: Context): PendingIntent {

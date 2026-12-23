@@ -26,13 +26,26 @@ enum class DistanceUnit(val label: String, val shortLabel: String) {
 enum class SurfaceStyle(val label: String) {
     TRANSPARENT("Clear"),
     FROSTED_GLASS("Frosted"),
-    OBSIDIAN("Obsidian")
+    OBSIDIAN("Obsidian"),
+    LIGHT_GLASS("Light")
 }
 
 enum class TextTone(val label: String) {
     PURE_WHITE("White"),
     WARM_IVORY("Ivory"),
     INK_DARK("Dark")
+}
+
+enum class ActivityDataSource(val label: String) {
+    HEALTH_CONNECT("Health Connect"),
+    DEVICE_SENSOR("Device Sensor")
+}
+
+enum class FitnessAccentStyle(val label: String) {
+    VIVID("Vivid"),
+    MONOCHROME("Minimal"),
+    BOTANICAL("Botanical"),
+    SUNSET("Warm")
 }
 
 enum class WidgetSizeTier(val label: String, val cellsLabel: String) {
@@ -86,6 +99,10 @@ data class WidgetConfig(
     val distanceUnit: DistanceUnit = DistanceUnit.MILES,
     val surfaceStyle: SurfaceStyle = SurfaceStyle.TRANSPARENT,
     val textTone: TextTone = TextTone.PURE_WHITE,
+    val fitnessSurfaceStyle: SurfaceStyle = SurfaceStyle.FROSTED_GLASS,
+    val fitnessTextTone: TextTone = TextTone.PURE_WHITE,
+    val fitnessAccentStyle: FitnessAccentStyle = FitnessAccentStyle.VIVID,
+    val activityDataSource: ActivityDataSource = ActivityDataSource.HEALTH_CONNECT,
     val showClock: Boolean = true,
     val showLocationSolar: Boolean = true,
     val showAlarm: Boolean = true,

@@ -12,12 +12,15 @@ import com.example.model.BatteryTelemetry
 import com.example.model.ChargeSource
 import com.example.model.ClockStyle
 import com.example.model.DistanceUnit
+import com.example.model.FitnessAccentStyle
 import com.example.model.LocationTelemetry
 import com.example.model.MemoryTelemetry
 import com.example.model.SolarTelemetry
+import com.example.model.SurfaceStyle
 import com.example.model.SystemTelemetry
 import com.example.model.TelemetryLine
 import com.example.model.TelemetrySnapshot
+import com.example.model.TextTone
 import com.example.model.WidgetConfig
 import com.example.widget.AuraHudWidgetProvider
 import com.example.widget.WidgetDimensionProfile
@@ -256,5 +259,25 @@ class WidgetRemoteViewsTest {
         assertEquals("--", calVal.text.toString())
         assertEquals("--", distVal.text.toString())
         assertNull("Fitness widget must never launch an Activity", shadowApp.nextStartedActivity)
+
+        // Independent appearance: primary HUD is Transparent + Pure White,
+        // while 3x1 Activity widget uses Light Frost + Ink Dark + Sunset accents.
+        val independentConfig = WidgetConfig(
+            surfaceStyle = SurfaceStyle.TRANSPARENT,
+            textTone = TextTone.PURE_WHITE,
+            fitnessSurfaceStyle = SurfaceStyle.LIGHT_GLASS,
+            fitnessTextTone = TextTone.INK_DARK,
+            fitnessAccentStyle = FitnessAccentStyle.SUNSET
+        )
+        val styledFitnessViews = WidgetUpdater.buildFitnessRemoteViews(
+            context = context,
+            activity = activity,
+            config = independentConfig
+        )
+        val styledInflated = styledFitnessViews.apply(context, FrameLayout(context))
+        val styledSteps = styledInflated.findViewById<TextView>(R.id.fitness_steps_value)
+        assertEquals(android.graphics.Color.parseColor("#FF14211D"), styledSteps.currentTextColor)
+        assertEquals(R.drawable.widget_bg_light_frosted, WidgetUpdater.surfaceBackgroundRes(independentConfig.fitnessSurfaceStyle))
+        assertEquals(R.drawable.widget_bg_transparent, WidgetUpdater.surfaceBackgroundRes(independentConfig.surfaceStyle))
     }
 }

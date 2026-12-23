@@ -9,6 +9,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.example.model.ActivityDataSource
 import com.example.model.ActivityTelemetry
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -135,11 +136,36 @@ object ActivityTracker {
             caloriesKcal = calculateCaloriesKcal(stepsToday),
             distanceMeters = calculateDistanceMeters(stepsToday),
             hasPermission = hasPerm,
-            hasStepSensor = hasSensor
+            hasAllHealthPermissions = hasPerm,
+            hasBackgroundPermission = hasPerm,
+            supportsBackgroundRead = false,
+            hasStepSensor = hasSensor,
+            dataSource = ActivityDataSource.DEVICE_SENSOR,
+            healthConnectStatus = HealthConnectReader.getStatus(context)
         )
     }
 
     suspend fun readActivity(
+        context: Context,
+        configRepository: WidgetConfigRepository,
+        dataSource: ActivityDataSource = ActivityDataSource.HEALTH_CONNECT,
+        nowMillis: Long = System.currentTimeMillis()
+    ): ActivityTelemetry {
+        return when (dataSource) {
+            ActivityDataSource.HEALTH_CONNECT -> HealthConnectReader.readTodayActivity(
+                context = context,
+                configRepository = configRepository,
+                nowMillis = nowMillis
+            )
+            ActivityDataSource.DEVICE_SENSOR -> readDeviceSensorActivity(
+                context = context,
+                configRepository = configRepository,
+                nowMillis = nowMillis
+            )
+        }
+    }
+
+    private suspend fun readDeviceSensorActivity(
         context: Context,
         configRepository: WidgetConfigRepository,
         nowMillis: Long = System.currentTimeMillis()
@@ -150,19 +176,25 @@ object ActivityTracker {
         val hasSensor = stepSensor != null
         val todayKey = todayDateKey(nowMillis)
         val stored = configRepository.getDailyStepState()
+        val hcStatus = HealthConnectReader.getStatus(context)
 
-        if (!hasPerm || !hasSensor || sensorManager == null) {
+        if (!hasPerm || !hasSensor) {
             val fallbackSteps = if (hasPerm) currentDailyStepsFromState(stored, todayKey) else 0L
             return ActivityTelemetry(
                 stepsToday = fallbackSteps,
                 caloriesKcal = calculateCaloriesKcal(fallbackSteps),
                 distanceMeters = calculateDistanceMeters(fallbackSteps),
                 hasPermission = hasPerm,
-                hasStepSensor = hasSensor
+                hasAllHealthPermissions = hasPerm,
+                hasBackgroundPermission = hasPerm,
+                supportsBackgroundRead = false,
+                hasStepSensor = hasSensor,
+                dataSource = ActivityDataSource.DEVICE_SENSOR,
+                healthConnectStatus = hcStatus
             )
         }
 
-        val rawReading = sampleStepCounterOnce(sensorManager, stepSensor)
+        val rawReading = sampleStepCounterOnce(sensorManager!!, stepSensor!!)
         val stepsToday = if (rawReading != null) {
             val (updatedState, computed) = reconcileStepSample(stored, rawReading, todayKey)
             if (updatedState != stored) {
@@ -178,7 +210,12 @@ object ActivityTracker {
             caloriesKcal = calculateCaloriesKcal(stepsToday),
             distanceMeters = calculateDistanceMeters(stepsToday),
             hasPermission = true,
-            hasStepSensor = true
+            hasAllHealthPermissions = true,
+            hasBackgroundPermission = true,
+            supportsBackgroundRead = false,
+            hasStepSensor = true,
+            dataSource = ActivityDataSource.DEVICE_SENSOR,
+            healthConnectStatus = hcStatus
         )
     }
 

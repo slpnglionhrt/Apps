@@ -33,6 +33,11 @@
     <string name="pin_fitness_widget_button">Add 3×1 Activity Widget</string>
     <string name="pin_fitness_widget_requested">3×1 Activity widget placement requested on your home screen.</string>
     <string name="action_grant_activity">Enable Step Counter</string>
+    <string name="action_connect_health_connect">Connect Health Connect</string>
+    <string name="action_install_health_connect">Get Health Connect</string>
+    <string name="action_enable_bg_health">Allow Background Sync</string>
+    <string name="health_rationale_title">Health Connect Privacy</string>
+    <string name="health_rationale_body">AuraHUD reads your daily steps, calories burned, and distance traveled from Health Connect solely to display them on your home screen widget and in-app telemetry dashboard. Your health data stays strictly on your device and is never uploaded, sold, or shared with third parties.</string>
     <string name="activity_label_steps">STEPS</string>
     <string name="activity_label_calories">KCAL</string>
     <string name="activity_label_miles">MI</string>

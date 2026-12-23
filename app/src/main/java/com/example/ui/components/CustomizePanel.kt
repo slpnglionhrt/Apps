@@ -37,8 +37,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.model.ActivityDataSource
+import com.example.model.ActivityTelemetry
 import com.example.model.ClockStyle
 import com.example.model.DistanceUnit
+import com.example.model.FitnessAccentStyle
 import com.example.model.MemoryUnit
 import com.example.model.SurfaceStyle
 import com.example.model.TelemetryLine
@@ -49,12 +52,17 @@ import com.example.model.WidgetConfig
 @Composable
 fun CustomizePanel(
     config: WidgetConfig,
+    activity: ActivityTelemetry,
     onClockStyleChange: (ClockStyle) -> Unit,
     onTempUnitChange: (TempUnit) -> Unit,
     onMemoryUnitChange: (MemoryUnit) -> Unit,
     onDistanceUnitChange: (DistanceUnit) -> Unit,
     onSurfaceStyleChange: (SurfaceStyle) -> Unit,
     onTextToneChange: (TextTone) -> Unit,
+    onFitnessSurfaceStyleChange: (SurfaceStyle) -> Unit,
+    onFitnessTextToneChange: (TextTone) -> Unit,
+    onFitnessAccentStyleChange: (FitnessAccentStyle) -> Unit,
+    onActivityDataSourceChange: (ActivityDataSource) -> Unit,
     onShowClockChange: (Boolean) -> Unit,
     onShowLocationSolarChange: (Boolean) -> Unit,
     onShowAlarmChange: (Boolean) -> Unit,
@@ -71,7 +79,7 @@ fun CustomizePanel(
     ) {
         HudCard {
             Text(
-                text = "APPEARANCE & SURFACE",
+                text = "PRIMARY HUD APPEARANCE",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.secondary
             )
@@ -129,6 +137,101 @@ fun CustomizePanel(
                         label = { Text("${style.label} (${style.example})") },
                         colors = selectedChipColors(),
                         modifier = Modifier.testTag("clock_${style.name.lowercase()}")
+                    )
+                }
+            }
+        }
+
+        HudCard(modifier = Modifier.testTag("fitness_appearance_card")) {
+            Text(
+                text = "3×1 ACTIVITY WIDGET APPEARANCE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            Text(
+                text = "Styled independently from your primary home widget.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+            )
+
+            Fitness3x1PreviewStage(
+                activity = activity,
+                config = config
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+            OptionLabel("Activity Surface")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SurfaceStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = config.fitnessSurfaceStyle == style,
+                        onClick = { onFitnessSurfaceStyleChange(style) },
+                        label = { Text(style.label) },
+                        colors = selectedChipColors(),
+                        modifier = Modifier.testTag("fitness_surface_${style.name.lowercase()}")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            OptionLabel("Activity Typography")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextTone.entries.forEach { tone ->
+                    FilterChip(
+                        selected = config.fitnessTextTone == tone,
+                        onClick = { onFitnessTextToneChange(tone) },
+                        label = { Text(tone.label) },
+                        colors = selectedChipColors(),
+                        modifier = Modifier.testTag("fitness_tone_${tone.name.lowercase()}")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            OptionLabel("Metric Icon Accents")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FitnessAccentStyle.entries.forEach { accent ->
+                    FilterChip(
+                        selected = config.fitnessAccentStyle == accent,
+                        onClick = { onFitnessAccentStyleChange(accent) },
+                        label = { Text(accent.label) },
+                        colors = selectedChipColors(),
+                        modifier = Modifier.testTag("fitness_accent_${accent.name.lowercase()}")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            OptionLabel("Activity Data Source")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ActivityDataSource.entries.forEach { source ->
+                    FilterChip(
+                        selected = config.activityDataSource == source,
+                        onClick = { onActivityDataSourceChange(source) },
+                        label = { Text(source.label) },
+                        colors = selectedChipColors(),
+                        modifier = Modifier.testTag("activity_source_${source.name.lowercase()}")
                     )
                 }
             }

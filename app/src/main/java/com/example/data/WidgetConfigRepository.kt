@@ -6,11 +6,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.ActivityDataSource
 import com.example.model.ClockStyle
 import com.example.model.DistanceUnit
+import com.example.model.FitnessAccentStyle
 import com.example.model.MemoryUnit
 import com.example.model.SurfaceStyle
 import com.example.model.TelemetryLine
@@ -43,6 +46,14 @@ data class DailyStepState(
     val todayOffset: Long
 )
 
+data class CachedHealthActivity(
+    val dateKey: String?,
+    val stepsToday: Long,
+    val caloriesKcal: Int,
+    val distanceMeters: Double,
+    val updatedAtMillis: Long
+)
+
 class WidgetConfigRepository(private val context: Context) {
 
     private object Keys {
@@ -52,6 +63,10 @@ class WidgetConfigRepository(private val context: Context) {
         val DISTANCE_UNIT = stringPreferencesKey("distance_unit")
         val SURFACE_STYLE = stringPreferencesKey("surface_style")
         val TEXT_TONE = stringPreferencesKey("text_tone")
+        val FITNESS_SURFACE_STYLE = stringPreferencesKey("fitness_surface_style")
+        val FITNESS_TEXT_TONE = stringPreferencesKey("fitness_text_tone")
+        val FITNESS_ACCENT_STYLE = stringPreferencesKey("fitness_accent_style")
+        val ACTIVITY_DATA_SOURCE = stringPreferencesKey("activity_data_source")
         val SHOW_CLOCK = booleanPreferencesKey("show_clock")
         val SHOW_LOCATION_SOLAR = booleanPreferencesKey("show_location_solar")
         val SHOW_ALARM = booleanPreferencesKey("show_alarm")
@@ -76,6 +91,11 @@ class WidgetConfigRepository(private val context: Context) {
         val STEPS_BASELINE_COUNTER = longPreferencesKey("steps_baseline_counter")
         val STEPS_LAST_COUNTER = longPreferencesKey("steps_last_counter")
         val STEPS_TODAY_OFFSET = longPreferencesKey("steps_today_offset")
+        val HC_DATE_KEY = stringPreferencesKey("hc_date_key")
+        val HC_STEPS = longPreferencesKey("hc_steps")
+        val HC_CALORIES = intPreferencesKey("hc_calories")
+        val HC_DISTANCE_METERS = doublePreferencesKey("hc_distance_meters")
+        val HC_UPDATED_AT = longPreferencesKey("hc_updated_at")
     }
 
     val configFlow: Flow<WidgetConfig> = context.auraHudDataStore.data.map { prefs ->
@@ -94,6 +114,10 @@ class WidgetConfigRepository(private val context: Context) {
             prefs[Keys.DISTANCE_UNIT] = updated.distanceUnit.name
             prefs[Keys.SURFACE_STYLE] = updated.surfaceStyle.name
             prefs[Keys.TEXT_TONE] = updated.textTone.name
+            prefs[Keys.FITNESS_SURFACE_STYLE] = updated.fitnessSurfaceStyle.name
+            prefs[Keys.FITNESS_TEXT_TONE] = updated.fitnessTextTone.name
+            prefs[Keys.FITNESS_ACCENT_STYLE] = updated.fitnessAccentStyle.name
+            prefs[Keys.ACTIVITY_DATA_SOURCE] = updated.activityDataSource.name
             prefs[Keys.SHOW_CLOCK] = updated.showClock
             prefs[Keys.SHOW_LOCATION_SOLAR] = updated.showLocationSolar
             prefs[Keys.SHOW_ALARM] = updated.showAlarm
@@ -196,6 +220,33 @@ class WidgetConfigRepository(private val context: Context) {
         }
     }
 
+    suspend fun getCachedHealthActivity(): CachedHealthActivity {
+        val prefs = context.auraHudDataStore.data.first()
+        return CachedHealthActivity(
+            dateKey = prefs[Keys.HC_DATE_KEY],
+            stepsToday = prefs[Keys.HC_STEPS] ?: 0L,
+            caloriesKcal = prefs[Keys.HC_CALORIES] ?: 0,
+            distanceMeters = prefs[Keys.HC_DISTANCE_METERS] ?: 0.0,
+            updatedAtMillis = prefs[Keys.HC_UPDATED_AT] ?: 0L
+        )
+    }
+
+    suspend fun saveCachedHealthActivity(
+        dateKey: String,
+        stepsToday: Long,
+        caloriesKcal: Int,
+        distanceMeters: Double,
+        updatedAtMillis: Long = System.currentTimeMillis()
+    ) {
+        context.auraHudDataStore.edit { prefs ->
+            prefs[Keys.HC_DATE_KEY] = dateKey
+            prefs[Keys.HC_STEPS] = stepsToday.coerceAtLeast(0L)
+            prefs[Keys.HC_CALORIES] = caloriesKcal.coerceAtLeast(0)
+            prefs[Keys.HC_DISTANCE_METERS] = distanceMeters.coerceAtLeast(0.0)
+            prefs[Keys.HC_UPDATED_AT] = updatedAtMillis
+        }
+    }
+
     private fun Preferences.toWidgetConfig(): WidgetConfig {
         return WidgetConfig(
             clockStyle = enumValueOrDefault(this[Keys.CLOCK_STYLE], ClockStyle.STANDARD_COLON),
@@ -204,6 +255,10 @@ class WidgetConfigRepository(private val context: Context) {
             distanceUnit = enumValueOrDefault(this[Keys.DISTANCE_UNIT], DistanceUnit.MILES),
             surfaceStyle = enumValueOrDefault(this[Keys.SURFACE_STYLE], SurfaceStyle.TRANSPARENT),
             textTone = enumValueOrDefault(this[Keys.TEXT_TONE], TextTone.PURE_WHITE),
+            fitnessSurfaceStyle = enumValueOrDefault(this[Keys.FITNESS_SURFACE_STYLE], SurfaceStyle.FROSTED_GLASS),
+            fitnessTextTone = enumValueOrDefault(this[Keys.FITNESS_TEXT_TONE], TextTone.PURE_WHITE),
+            fitnessAccentStyle = enumValueOrDefault(this[Keys.FITNESS_ACCENT_STYLE], FitnessAccentStyle.VIVID),
+            activityDataSource = enumValueOrDefault(this[Keys.ACTIVITY_DATA_SOURCE], ActivityDataSource.HEALTH_CONNECT),
             showClock = this[Keys.SHOW_CLOCK] ?: true,
             showLocationSolar = this[Keys.SHOW_LOCATION_SOLAR] ?: true,
             showAlarm = this[Keys.SHOW_ALARM] ?: true,

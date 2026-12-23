@@ -18,8 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.filled.AddToHomeScreen
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -49,8 +51,11 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.ActivityTracker
 import com.example.data.TelemetryFormatters
+import com.example.model.ActivityDataSource
 import com.example.model.ActivityTelemetry
 import com.example.model.DistanceUnit
+import com.example.model.FitnessAccentStyle
+import com.example.model.HealthConnectStatus
 import com.example.model.SurfaceStyle
 import com.example.model.TextTone
 import com.example.model.WidgetConfig
@@ -62,9 +67,14 @@ fun FitnessWidgetPreviewCard(
     activity: ActivityTelemetry,
     config: WidgetConfig,
     onPinFitnessWidget: () -> Unit,
-    onRequestActivityPermission: () -> Unit,
+    onConnectHealthConnect: () -> Unit,
+    onInstallHealthConnect: () -> Unit,
+    onRequestDeviceSensorPermission: () -> Unit,
+    onSwitchToDeviceSensor: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isHealthConnect = config.activityDataSource == ActivityDataSource.HEALTH_CONNECT
+
     HudCard(modifier = modifier.testTag("fitness_widget_preview_card")) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -89,7 +99,7 @@ fun FitnessWidgetPreviewCard(
                 color = MaterialTheme.colorScheme.secondaryContainer
             ) {
                 Text(
-                    text = "3×1",
+                    text = "${config.activityDataSource.label} · 3×1",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -99,46 +109,31 @@ fun FitnessWidgetPreviewCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Atmospheric preview strip framing the 3x1 widget
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF162822),
-                            Color(0xFF28483B),
-                            Color(0xFF14241E)
-                        )
-                    )
-                )
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
-                .padding(horizontal = 14.dp, vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Fitness3x1PreviewSurface(
-                activity = activity,
-                config = config,
-                modifier = Modifier
-                    .widthIn(max = 320.dp)
-                    .fillMaxWidth()
-                    .height(68.dp)
-                    .testTag("fitness_3x1_preview_surface")
-            )
+        Fitness3x1PreviewStage(
+            activity = activity,
+            config = config
+        )
+
+        val statusHint = when {
+            isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.UPDATE_REQUIRED ->
+                "Install or update Google Health Connect to sync daily steps, calories, and distance."
+            isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.UNAVAILABLE ->
+                "Health Connect is not available on this device. Switch to the built-in device step sensor instead."
+            isHealthConnect && !activity.hasPermission ->
+                "Connect Google Health Connect to display your synced steps, calories burned, and distance."
+            isHealthConnect && activity.hasPermission && activity.supportsBackgroundRead && !activity.hasBackgroundPermission ->
+                "Health Connect is linked. Allow background sync so the 3×1 widget updates automatically."
+            !isHealthConnect && !activity.hasPermission ->
+                "Grant physical activity access to read your device's hardware step counter."
+            !isHealthConnect && !activity.hasStepSensor ->
+                "No hardware step sensor detected on this device."
+            else -> null
         }
 
-        if (!activity.hasPermission) {
+        if (statusHint != null) {
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Grant physical activity access to read your device's hardware step counter.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else if (!activity.hasStepSensor) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "No hardware step sensor detected on this device.",
+                text = statusHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -150,21 +145,84 @@ fun FitnessWidgetPreviewCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (!activity.hasPermission) {
-                OutlinedButton(
-                    onClick = onRequestActivityPermission,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("grant_activity_permission_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_grant_activity),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            when {
+                isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.UPDATE_REQUIRED -> {
+                    OutlinedButton(
+                        onClick = onInstallHealthConnect,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("install_health_connect_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_install_health_connect),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.UNAVAILABLE -> {
+                    OutlinedButton(
+                        onClick = onSwitchToDeviceSensor,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("switch_device_sensor_button")
+                    ) {
+                        Text(
+                            text = "Use Device Sensor",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                isHealthConnect && !activity.hasPermission -> {
+                    OutlinedButton(
+                        onClick = onConnectHealthConnect,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("connect_health_connect_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_connect_health_connect),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                isHealthConnect && activity.supportsBackgroundRead && !activity.hasBackgroundPermission -> {
+                    OutlinedButton(
+                        onClick = onConnectHealthConnect,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("enable_bg_health_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_enable_bg_health),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                !isHealthConnect && !activity.hasPermission -> {
+                    OutlinedButton(
+                        onClick = onRequestDeviceSensorPermission,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("grant_activity_permission_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_grant_activity),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+
             FilledTonalButton(
                 onClick = onPinFitnessWidget,
                 colors = ButtonDefaults.filledTonalButtonColors(
@@ -177,7 +235,7 @@ fun FitnessWidgetPreviewCard(
                     .testTag("pin_fitness_widget_button")
             ) {
                 Icon(
-                    imageVector = Icons.Filled.AddToHomeScreen,
+                    imageVector = Icons.AutoMirrored.Filled.AddToHomeScreen,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -193,40 +251,93 @@ fun FitnessWidgetPreviewCard(
 }
 
 @Composable
-private fun Fitness3x1PreviewSurface(
+fun Fitness3x1PreviewStage(
     activity: ActivityTelemetry,
     config: WidgetConfig,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = when (config.surfaceStyle) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF162822),
+                        Color(0xFF28483B),
+                        Color(0xFF14241E)
+                    )
+                )
+            )
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 14.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Fitness3x1PreviewSurface(
+            activity = activity,
+            config = config,
+            modifier = Modifier
+                .widthIn(max = 320.dp)
+                .fillMaxWidth()
+                .height(68.dp)
+                .testTag("fitness_3x1_preview_surface")
+        )
+    }
+}
+
+@Composable
+fun Fitness3x1PreviewSurface(
+    activity: ActivityTelemetry,
+    config: WidgetConfig,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = when (config.fitnessSurfaceStyle) {
         SurfaceStyle.TRANSPARENT -> Color.Transparent
         SurfaceStyle.FROSTED_GLASS -> Color(0x6E0E1916)
         SurfaceStyle.OBSIDIAN -> Color(0xDE0B1412)
+        SurfaceStyle.LIGHT_GLASS -> Color(0xD8F2F6F4)
     }
-    val borderColor = when (config.surfaceStyle) {
+    val borderColor = when (config.fitnessSurfaceStyle) {
         SurfaceStyle.TRANSPARENT -> Color.White.copy(alpha = 0.16f)
         SurfaceStyle.FROSTED_GLASS -> Color.White.copy(alpha = 0.24f)
         SurfaceStyle.OBSIDIAN -> Color(0x45B9E0CE)
+        SurfaceStyle.LIGHT_GLASS -> Color.White.copy(alpha = 0.58f)
     }
-    val primaryText = when (config.textTone) {
+    val primaryText = when (config.fitnessTextTone) {
         TextTone.PURE_WHITE -> Color.White
         TextTone.WARM_IVORY -> Color(0xFFFFF4DF)
         TextTone.INK_DARK -> Color(0xFF14211D)
     }
-    val secondaryText = when (config.textTone) {
+    val secondaryText = when (config.fitnessTextTone) {
         TextTone.PURE_WHITE -> Color.White.copy(alpha = 0.88f)
         TextTone.WARM_IVORY -> Color(0xFFF6E5C5).copy(alpha = 0.88f)
         TextTone.INK_DARK -> Color(0xFF1A2A25).copy(alpha = 0.84f)
     }
-    val dividerColor = if (config.textTone == TextTone.INK_DARK) {
+    val isDarkText = config.fitnessTextTone == TextTone.INK_DARK
+    val dividerColor = if (isDarkText) {
         Color(0x3314211D)
     } else {
         Color(0x38FFFFFF)
     }
-    val stepsAccent = if (config.textTone == TextTone.INK_DARK) Color(0xFF16794B) else Color(0xFF6BE2A8)
-    val caloriesAccent = if (config.textTone == TextTone.INK_DARK) Color(0xFFB55E00) else Color(0xFFF4B860)
-    val distanceAccent = if (config.textTone == TextTone.INK_DARK) Color(0xFF1A6FA8) else Color(0xFF7CCBF7)
-    val textShadow = if (config.textTone == TextTone.INK_DARK) {
+    val (stepsAccent, caloriesAccent, distanceAccent) = when (config.fitnessAccentStyle) {
+        FitnessAccentStyle.VIVID -> if (isDarkText) {
+            Triple(Color(0xFF16794B), Color(0xFFB55E00), Color(0xFF1A6FA8))
+        } else {
+            Triple(Color(0xFF6BE2A8), Color(0xFFF4B860), Color(0xFF7CCBF7))
+        }
+        FitnessAccentStyle.MONOCHROME -> Triple(secondaryText, secondaryText, secondaryText)
+        FitnessAccentStyle.BOTANICAL -> if (isDarkText) {
+            Triple(Color(0xFF1D6B4A), Color(0xFF3C7A57), Color(0xFF2A6F68))
+        } else {
+            Triple(Color(0xFF80E2B5), Color(0xFFA6E3A1), Color(0xFF79D8C8))
+        }
+        FitnessAccentStyle.SUNSET -> if (isDarkText) {
+            Triple(Color(0xFFB34B2E), Color(0xFFB55E00), Color(0xFF9E6B15))
+        } else {
+            Triple(Color(0xFFFF9B7A), Color(0xFFF4B860), Color(0xFFFFD57E))
+        }
+    }
+    val textShadow = if (isDarkText) {
         Shadow(color = Color.White.copy(alpha = 0.4f), offset = Offset(0f, 1f), blurRadius = 3f)
     } else {
         Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 1f), blurRadius = 6f)
@@ -357,9 +468,13 @@ private fun FitnessPreviewColumn(
 fun ActivityTelemetryCard(
     activity: ActivityTelemetry,
     config: WidgetConfig,
-    onRequestActivityPermission: () -> Unit,
+    onConnectHealthConnect: () -> Unit,
+    onInstallHealthConnect: () -> Unit,
+    onRequestDeviceSensorPermission: () -> Unit,
+    onOpenHealthConnectSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isHealthConnect = config.activityDataSource == ActivityDataSource.HEALTH_CONNECT
     val goalProgress = (activity.stepsToday.toFloat() / ActivityTracker.DAILY_STEP_GOAL.toFloat())
         .coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
@@ -367,6 +482,12 @@ fun ActivityTelemetryCard(
         animationSpec = tween(600),
         label = "steps_goal_progress"
     )
+
+    val isReady = if (isHealthConnect) {
+        activity.healthConnectStatus == HealthConnectStatus.AVAILABLE && activity.hasPermission
+    } else {
+        activity.hasPermission && activity.hasStepSensor
+    }
 
     HudCard(modifier = modifier.testTag("activity_telemetry_card")) {
         Row(
@@ -379,7 +500,7 @@ fun ActivityTelemetryCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.DirectionsWalk,
+                    imageVector = if (isHealthConnect) Icons.Outlined.FavoriteBorder else Icons.AutoMirrored.Outlined.DirectionsWalk,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(20.dp)
@@ -392,20 +513,25 @@ fun ActivityTelemetryCard(
             }
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = if (activity.hasPermission && activity.hasStepSensor) {
+                color = if (isReady) {
                     MaterialTheme.colorScheme.secondaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant
                 }
             ) {
+                val pillLabel = when {
+                    isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.UPDATE_REQUIRED -> "Update Health Connect"
+                    isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.UNAVAILABLE -> "HC Unavailable"
+                    isHealthConnect && !activity.hasPermission -> "Connect Health"
+                    isHealthConnect -> "Health Connect"
+                    !activity.hasPermission -> "Permission Needed"
+                    !activity.hasStepSensor -> "No Step Sensor"
+                    else -> "Device Sensor"
+                }
                 Text(
-                    text = when {
-                        !activity.hasPermission -> "Permission Needed"
-                        !activity.hasStepSensor -> "No Step Sensor"
-                        else -> "Hardware Counter"
-                    },
+                    text = pillLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (activity.hasPermission && activity.hasStepSensor) {
+                    color = if (isReady) {
                         MaterialTheme.colorScheme.onSecondaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -489,16 +615,67 @@ fun ActivityTelemetryCard(
             )
         }
 
-        if (!activity.hasPermission) {
-            Spacer(modifier = Modifier.height(12.dp))
-            FilledTonalButton(
-                onClick = onRequestActivityPermission,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("telemetry_grant_activity_button")
-            ) {
-                Text(stringResource(R.string.action_grant_activity))
+        when {
+            isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.UPDATE_REQUIRED -> {
+                Spacer(modifier = Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = onInstallHealthConnect,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("telemetry_install_health_connect_button")
+                ) {
+                    Text(stringResource(R.string.action_install_health_connect))
+                }
+            }
+            isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.AVAILABLE && !activity.hasPermission -> {
+                Spacer(modifier = Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = onConnectHealthConnect,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("telemetry_connect_health_button")
+                ) {
+                    Text(stringResource(R.string.action_connect_health_connect))
+                }
+            }
+            isHealthConnect && activity.healthConnectStatus == HealthConnectStatus.AVAILABLE && activity.hasPermission -> {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (activity.supportsBackgroundRead && !activity.hasBackgroundPermission) {
+                        TextButton(
+                            onClick = onConnectHealthConnect,
+                            modifier = Modifier.testTag("telemetry_bg_health_button")
+                        ) {
+                            Text(stringResource(R.string.action_enable_bg_health))
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
+                    TextButton(
+                        onClick = onOpenHealthConnectSettings,
+                        modifier = Modifier.testTag("open_health_connect_settings_button")
+                    ) {
+                        Text("Health Connect Settings")
+                    }
+                }
+            }
+            !isHealthConnect && !activity.hasPermission -> {
+                Spacer(modifier = Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = onRequestDeviceSensorPermission,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("telemetry_grant_activity_button")
+                ) {
+                    Text(stringResource(R.string.action_grant_activity))
+                }
             }
         }
     }
