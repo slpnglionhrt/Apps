@@ -109,24 +109,24 @@ object WidgetUpdater {
             // while switching layout geometry and gently scaling row/brace heights across resize buckets.
             val compactProfile = WidgetDimensionProfile(
                 braceHeightDp = 18f, braceWidthDp = 8f, solarTextSp = 10.5f,
-                primaryStatRowHeightDp = 14f, secondaryStatRowHeightDp = 13f
+                primaryStatRowHeightDp = 15.5f, secondaryStatRowHeightDp = 14.5f
             )
             val wideProfile = WidgetDimensionProfile(
                 braceHeightDp = 28f, braceWidthDp = 10f, solarTextSp = 11.5f,
-                primaryStatRowHeightDp = 16f, secondaryStatRowHeightDp = 15f,
+                primaryStatRowHeightDp = 18f, secondaryStatRowHeightDp = 17f,
                 useWeightedStatRows = true
             )
             val balancedProfile = WidgetDimensionProfile(
                 braceHeightDp = 38f, braceWidthDp = 13f, solarTextSp = 13.5f,
-                primaryStatRowHeightDp = 17f, secondaryStatRowHeightDp = 16f
+                primaryStatRowHeightDp = 19.5f, secondaryStatRowHeightDp = 18.5f
             )
             val largeProfile = WidgetDimensionProfile(
                 braceHeightDp = 46f, braceWidthDp = 16f, solarTextSp = 15.5f,
-                primaryStatRowHeightDp = 19f, secondaryStatRowHeightDp = 18f
+                primaryStatRowHeightDp = 22f, secondaryStatRowHeightDp = 20.5f
             )
             val xlProfile = WidgetDimensionProfile(
                 braceHeightDp = 54f, braceWidthDp = 18f, solarTextSp = 17.5f,
-                primaryStatRowHeightDp = 21f, secondaryStatRowHeightDp = 19.5f
+                primaryStatRowHeightDp = 24f, secondaryStatRowHeightDp = 22.5f
             )
 
             RemoteViews(
@@ -150,7 +150,7 @@ object WidgetUpdater {
             }
             val defaultProfile = WidgetDimensionProfile(
                 braceHeightDp = 44f, braceWidthDp = 15f, solarTextSp = 15f,
-                primaryStatRowHeightDp = 18f, secondaryStatRowHeightDp = 17f,
+                primaryStatRowHeightDp = 21f, secondaryStatRowHeightDp = 19.5f,
                 useWeightedStatRows = layoutRes == R.layout.widget_aurahud_wide
             )
             buildRemoteViews(context, layoutRes, snapshot, config, defaultProfile, isCompact)

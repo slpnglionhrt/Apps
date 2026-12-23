@@ -104,7 +104,7 @@
             android:maxLines="1"
             android:text="Alarm: Tue 6:30 AM"
             android:textColor="#FFFFFFFF"
-            android:textSize="13sp" />
+            android:textSize="14.5sp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -113,7 +113,7 @@
             android:maxLines="1"
             android:text="UT: 0d 00h 03m"
             android:textColor="#E6FFFFFF"
-            android:textSize="11.5sp" />
+            android:textSize="13sp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -122,7 +122,7 @@
             android:maxLines="1"
             android:text="⚡ Battery 78% (~6h 15m SoT) 95°F"
             android:textColor="#FFFFFFFF"
-            android:textSize="13sp" />
+            android:textSize="14.5sp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -131,7 +131,7 @@
             android:maxLines="1"
             android:text="18.4W Fast · Full ~26m"
             android:textColor="#FFF4B860"
-            android:textSize="12sp" />
+            android:textSize="13.5sp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -140,7 +140,7 @@
             android:maxLines="1"
             android:text="SD: 346.0GB free / 473.0GB"
             android:textColor="#E6FFFFFF"
-            android:textSize="11.5sp" />
+            android:textSize="13sp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -149,7 +149,7 @@
             android:maxLines="1"
             android:text="RAM: 5.4/12.0GB (6.6GB free)"
             android:textColor="#EBFFFFFF"
-            android:textSize="11.5sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
 </RelativeLayout>

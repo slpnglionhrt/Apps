@@ -164,8 +164,8 @@
         <TextView
             android:id="@+id/widget_stat_slot_0"
             android:layout_width="match_parent"
-            android:layout_height="19dp"
-            android:autoSizeMaxTextSize="13.5sp"
+            android:layout_height="22dp"
+            android:autoSizeMaxTextSize="16sp"
             android:autoSizeMinTextSize="7.5sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
@@ -182,14 +182,14 @@
             android:shadowRadius="5"
             android:text="@string/alarm_not_set"
             android:textColor="#FFFFFFFF"
-            android:textSize="13sp"
+            android:textSize="15sp"
             tools:targetApi="o" />
 
         <TextView
             android:id="@+id/widget_stat_slot_1"
             android:layout_width="match_parent"
-            android:layout_height="18dp"
-            android:autoSizeMaxTextSize="13.5sp"
+            android:layout_height="20.5dp"
+            android:autoSizeMaxTextSize="16sp"
             android:autoSizeMinTextSize="7.5sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
@@ -206,14 +206,14 @@
             android:shadowRadius="5"
             android:text="UT: --"
             android:textColor="#E8FFFFFF"
-            android:textSize="12sp"
+            android:textSize="14sp"
             tools:targetApi="o" />
 
         <TextView
             android:id="@+id/widget_stat_slot_2"
             android:layout_width="match_parent"
-            android:layout_height="19dp"
-            android:autoSizeMaxTextSize="13.5sp"
+            android:layout_height="22dp"
+            android:autoSizeMaxTextSize="16sp"
             android:autoSizeMinTextSize="7.5sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
@@ -230,14 +230,14 @@
             android:shadowRadius="5"
             android:text="Battery --% --°F"
             android:textColor="#FFFFFFFF"
-            android:textSize="13sp"
+            android:textSize="15sp"
             tools:targetApi="o" />
 
         <TextView
             android:id="@+id/widget_stat_slot_3"
             android:layout_width="match_parent"
-            android:layout_height="18dp"
-            android:autoSizeMaxTextSize="13.5sp"
+            android:layout_height="20.5dp"
+            android:autoSizeMaxTextSize="16sp"
             android:autoSizeMinTextSize="7.5sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
@@ -254,14 +254,14 @@
             android:shadowRadius="5"
             android:text="SD: -- / --"
             android:textColor="#E8FFFFFF"
-            android:textSize="12sp"
+            android:textSize="14sp"
             tools:targetApi="o" />
 
         <TextView
             android:id="@+id/widget_stat_slot_4"
             android:layout_width="match_parent"
-            android:layout_height="18dp"
-            android:autoSizeMaxTextSize="13.5sp"
+            android:layout_height="20.5dp"
+            android:autoSizeMaxTextSize="16sp"
             android:autoSizeMinTextSize="7.5sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
@@ -278,14 +278,14 @@
             android:shadowRadius="5"
             android:text="RAM: -- / --"
             android:textColor="#F2FFFFFF"
-            android:textSize="12sp"
+            android:textSize="14sp"
             tools:targetApi="o" />
 
         <TextView
             android:id="@+id/widget_stat_slot_5"
             android:layout_width="match_parent"
-            android:layout_height="18dp"
-            android:autoSizeMaxTextSize="13.5sp"
+            android:layout_height="20.5dp"
+            android:autoSizeMaxTextSize="16sp"
             android:autoSizeMinTextSize="7.5sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
@@ -302,7 +302,7 @@
             android:shadowRadius="5"
             android:text=""
             android:textColor="#E8FFFFFF"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:visibility="gone"
             tools:targetApi="o" />
     </LinearLayout>

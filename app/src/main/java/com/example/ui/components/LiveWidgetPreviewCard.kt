@@ -112,11 +112,11 @@ fun LiveWidgetPreviewStage(
 
     val previewHeight by animateDpAsState(
         targetValue = when (selectedTier) {
-            WidgetSizeTier.COMPACT -> 206.dp
-            WidgetSizeTier.WIDE -> 190.dp
-            WidgetSizeTier.STANDARD -> 290.dp
-            WidgetSizeTier.EXPANDED -> 372.dp
-            WidgetSizeTier.XLARGE -> 440.dp
+            WidgetSizeTier.COMPACT -> 214.dp
+            WidgetSizeTier.WIDE -> 196.dp
+            WidgetSizeTier.STANDARD -> 302.dp
+            WidgetSizeTier.EXPANDED -> 386.dp
+            WidgetSizeTier.XLARGE -> 456.dp
         },
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "widget_preview_height"
@@ -342,7 +342,7 @@ private fun WidgetPreviewSurface(
                 val isXl = tier == WidgetSizeTier.XLARGE
                 val citySize = if (isXl) 40f else 34f
                 val solarSize = if (isXl) 16.5f else 15f
-                val statsSize = if (isXl) 13.5f else 12.5f
+                val statsSize = if (isXl) 15.5f else 14.5f
                 val braceHeight = if (isXl) 54.dp else 46.dp
 
                 Column(
@@ -490,7 +490,7 @@ private fun WidgetPreviewSurface(
                         secondaryColor = secondaryText,
                         chargeAccent = chargeAccent,
                         textShadow = textShadow,
-                        fontSizeSp = 11.5f,
+                        fontSizeSp = 13f,
                         alignEnd = true
                     )
                 }
@@ -561,7 +561,7 @@ private fun WidgetPreviewSurface(
                             secondaryColor = secondaryText,
                             chargeAccent = chargeAccent,
                             textShadow = textShadow,
-                            fontSizeSp = 10.5f,
+                            fontSizeSp = 12f,
                             alignEnd = true
                         )
                     }
@@ -626,7 +626,7 @@ private fun WidgetPreviewSurface(
                         secondaryColor = secondaryText,
                         chargeAccent = chargeAccent,
                         textShadow = textShadow,
-                        fontSizeSp = 10f,
+                        fontSizeSp = 11f,
                         alignEnd = false
                     )
                 }
