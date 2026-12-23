@@ -24,7 +24,9 @@ class AuraHudWidgetProvider : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        WidgetUpdateWorker.cancelAll(context)
+        if (!WidgetUpdater.hasAnyActiveWidgets(context)) {
+            WidgetUpdateWorker.cancelAll(context)
+        }
     }
 
     override fun onUpdate(

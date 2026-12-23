@@ -83,12 +83,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
+import com.example.model.ActivityTelemetry
+import com.example.ui.components.ActivityTelemetryCard
 import com.example.ui.components.AlarmStatusCard
 import com.example.ui.components.BatteryChargingCard
 import com.example.ui.components.CustomizePanel
+import com.example.ui.components.FitnessWidgetPreviewCard
 import com.example.ui.components.LiveWidgetPreviewStage
 import com.example.ui.components.LocationSolarCard
 import com.example.ui.components.MemorySystemCard
+import com.example.widget.AuraFitnessWidgetProvider
 import com.example.widget.AuraHudWidgetProvider
 import kotlinx.coroutines.launch
 
@@ -129,6 +133,20 @@ fun AuraHudApp(
         viewModel.onLocationPermissionResult(granted)
     }
 
+    val activityPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.onActivityPermissionResult(granted)
+    }
+
+    val onRequestActivityPermission: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        } else {
+            viewModel.onActivityPermissionResult(true)
+        }
+    }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -156,6 +174,17 @@ fun AuraHudApp(
         if (pinned) {
             scope.launch {
                 snackbarHostState.showSnackbar(context.getString(R.string.pin_widget_requested))
+            }
+        } else {
+            showPinInstructionsDialog = true
+        }
+    }
+
+    val onPinFitnessWidgetClick: () -> Unit = {
+        val pinned = requestPinFitnessWidget(context)
+        if (pinned) {
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.pin_fitness_widget_requested))
             }
         } else {
             showPinInstructionsDialog = true
@@ -374,6 +403,15 @@ fun AuraHudApp(
                                     }
                                 }
 
+                                item(key = "fitness_3x1_preview") {
+                                    FitnessWidgetPreviewCard(
+                                        activity = uiState.snapshot?.activity ?: ActivityTelemetry(),
+                                        config = uiState.config,
+                                        onPinFitnessWidget = onPinFitnessWidgetClick,
+                                        onRequestActivityPermission = onRequestActivityPermission
+                                    )
+                                }
+
                                 val snap = uiState.snapshot
                                 if (snap != null) {
                                     item(key = "studio_battery") {
@@ -405,6 +443,13 @@ fun AuraHudApp(
                                         }
                                     }
                                 } else {
+                                    item(key = "activity") {
+                                        ActivityTelemetryCard(
+                                            activity = snap.activity,
+                                            config = uiState.config,
+                                            onRequestActivityPermission = onRequestActivityPermission
+                                        )
+                                    }
                                     item(key = "loc_solar") {
                                         LocationSolarCard(
                                             location = snap.location,
@@ -460,6 +505,7 @@ fun AuraHudApp(
                                         onClockStyleChange = viewModel::setClockStyle,
                                         onTempUnitChange = viewModel::setTempUnit,
                                         onMemoryUnitChange = viewModel::setMemoryUnit,
+                                        onDistanceUnitChange = viewModel::setDistanceUnit,
                                         onSurfaceStyleChange = viewModel::setSurfaceStyle,
                                         onTextToneChange = viewModel::setTextTone,
                                         onShowClockChange = viewModel::setShowClock,
@@ -640,6 +686,24 @@ private fun requestPinAuraHudWidget(context: Context): Boolean {
     val successCallback = PendingIntent.getBroadcast(
         context,
         2001,
+        callbackIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    return appWidgetManager.requestPinAppWidget(provider, null, successCallback)
+}
+
+private fun requestPinFitnessWidget(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    val appWidgetManager = AppWidgetManager.getInstance(context)
+    if (!appWidgetManager.isRequestPinAppWidgetSupported) return false
+
+    val provider = ComponentName(context, AuraFitnessWidgetProvider::class.java)
+    val callbackIntent = Intent(context, AuraFitnessWidgetProvider::class.java).apply {
+        action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+    }
+    val successCallback = PendingIntent.getBroadcast(
+        context,
+        2002,
         callbackIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )

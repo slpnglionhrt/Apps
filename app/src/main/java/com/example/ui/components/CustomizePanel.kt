@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.ClockStyle
+import com.example.model.DistanceUnit
 import com.example.model.MemoryUnit
 import com.example.model.SurfaceStyle
 import com.example.model.TelemetryLine
@@ -51,6 +52,7 @@ fun CustomizePanel(
     onClockStyleChange: (ClockStyle) -> Unit,
     onTempUnitChange: (TempUnit) -> Unit,
     onMemoryUnitChange: (MemoryUnit) -> Unit,
+    onDistanceUnitChange: (DistanceUnit) -> Unit,
     onSurfaceStyleChange: (SurfaceStyle) -> Unit,
     onTextToneChange: (TextTone) -> Unit,
     onShowClockChange: (Boolean) -> Unit,
@@ -227,6 +229,27 @@ fun CustomizePanel(
                             label = { Text(unit.label) },
                             colors = selectedChipColors(),
                             modifier = Modifier.testTag("memory_${unit.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Activity Distance", style = MaterialTheme.typography.bodyLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DistanceUnit.entries.forEach { unit ->
+                        FilterChip(
+                            selected = config.distanceUnit == unit,
+                            onClick = { onDistanceUnitChange(unit) },
+                            label = { Text(unit.shortLabel) },
+                            colors = selectedChipColors(),
+                            modifier = Modifier.testTag("distance_${unit.name.lowercase()}")
                         )
                     }
                 }

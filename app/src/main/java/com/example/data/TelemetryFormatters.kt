@@ -3,11 +3,13 @@ package com.example.data
 import com.example.model.AlarmTelemetry
 import com.example.model.BatteryTelemetry
 import com.example.model.ClockStyle
+import com.example.model.DistanceUnit
 import com.example.model.MemoryTelemetry
 import com.example.model.MemoryUnit
 import com.example.model.SolarTelemetry
 import com.example.model.SystemTelemetry
 import com.example.model.TempUnit
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -214,4 +216,34 @@ object TelemetryFormatters {
 
     fun bytesToGb(bytes: Long): Double = bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
     fun bytesToMb(bytes: Long): Long = (bytes / (1024L * 1024L)).coerceAtLeast(0L)
+
+    fun formatStepsCount(steps: Long): String {
+        return NumberFormat.getIntegerInstance(Locale.US).format(steps.coerceAtLeast(0L))
+    }
+
+    fun formatCaloriesValue(kcal: Int): String {
+        return NumberFormat.getIntegerInstance(Locale.US).format(kcal.coerceAtLeast(0))
+    }
+
+    fun metersToUnit(distanceMeters: Double, unit: DistanceUnit): Double {
+        val safeMeters = distanceMeters.coerceAtLeast(0.0)
+        return when (unit) {
+            DistanceUnit.MILES -> safeMeters / 1609.344
+            DistanceUnit.KILOMETERS -> safeMeters / 1000.0
+        }
+    }
+
+    fun formatDistanceValue(distanceMeters: Double, unit: DistanceUnit): String {
+        val value = metersToUnit(distanceMeters, unit)
+        return if (value >= 100.0) {
+            String.format(Locale.US, "%.1f", value)
+        } else {
+            String.format(Locale.US, "%.2f", value)
+        }
+    }
+
+    fun formatDistanceWithUnit(distanceMeters: Double, unit: DistanceUnit): String {
+        val unitText = if (unit == DistanceUnit.MILES) "mi" else "km"
+        return "${formatDistanceValue(distanceMeters, unit)} $unitText"
+    }
 }

@@ -81,6 +81,7 @@ class TelemetryReader(
         val battery = readBattery(now)
         val memory = readMemory()
         val system = readSystem()
+        val activity = ActivityTracker.readActivity(context, configRepository, now)
 
         TelemetrySnapshot(
             location = location,
@@ -89,6 +90,7 @@ class TelemetryReader(
             battery = battery,
             memory = memory,
             system = system,
+            activity = activity,
             capturedAtMillis = now
         )
     }

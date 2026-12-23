@@ -18,6 +18,11 @@ enum class MemoryUnit(val label: String) {
     MB("MB")
 }
 
+enum class DistanceUnit(val label: String, val shortLabel: String) {
+    MILES("Miles", "MI"),
+    KILOMETERS("Kilometers", "KM")
+}
+
 enum class SurfaceStyle(val label: String) {
     TRANSPARENT("Clear"),
     FROSTED_GLASS("Frosted"),
@@ -78,6 +83,7 @@ data class WidgetConfig(
     val clockStyle: ClockStyle = ClockStyle.STANDARD_COLON,
     val tempUnit: TempUnit = TempUnit.FAHRENHEIT,
     val memoryUnit: MemoryUnit = MemoryUnit.GB,
+    val distanceUnit: DistanceUnit = DistanceUnit.MILES,
     val surfaceStyle: SurfaceStyle = SurfaceStyle.TRANSPARENT,
     val textTone: TextTone = TextTone.PURE_WHITE,
     val showClock: Boolean = true,

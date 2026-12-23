@@ -6,10 +6,12 @@ import android.content.Intent
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.example.model.ActivityTelemetry
 import com.example.model.AlarmTelemetry
 import com.example.model.BatteryTelemetry
 import com.example.model.ChargeSource
 import com.example.model.ClockStyle
+import com.example.model.DistanceUnit
 import com.example.model.LocationTelemetry
 import com.example.model.MemoryTelemetry
 import com.example.model.SolarTelemetry
@@ -200,5 +202,59 @@ class WidgetRemoteViewsTest {
         assertEquals("SD: 346.0GB free / 473.0GB", slots[3].text.toString())
         assertEquals("Alarm Not Set", slots[4].text.toString())
         assertEquals("UT: 0d 00h 03m", slots[5].text.toString())
+    }
+
+    @Test
+    fun fitness3x1Widget_inflatesMetricsRespectsUnitsAndBindsSilentNoOp() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val shadowApp = Shadows.shadowOf(context)
+        val activity = ActivityTelemetry(
+            stepsToday = 6_420L,
+            caloriesKcal = 257,
+            distanceMeters = 4_892.04,
+            hasPermission = true,
+            hasStepSensor = true
+        )
+
+        val milesViews = WidgetUpdater.buildFitnessRemoteViews(
+            context = context,
+            activity = activity,
+            config = WidgetConfig(distanceUnit = DistanceUnit.MILES)
+        )
+        val inflated = milesViews.apply(context, FrameLayout(context))
+        val root = inflated.findViewById<android.view.View>(R.id.fitness_widget_root)
+        val stepsVal = inflated.findViewById<TextView>(R.id.fitness_steps_value)
+        val calVal = inflated.findViewById<TextView>(R.id.fitness_calories_value)
+        val distVal = inflated.findViewById<TextView>(R.id.fitness_distance_value)
+        val distLabel = inflated.findViewById<TextView>(R.id.fitness_distance_label)
+
+        assertTrue("Fitness root should bind no-op click handler", root.hasOnClickListeners())
+        assertFalse("Fitness root should disable tap sound effects", root.isSoundEffectsEnabled)
+        assertEquals("6,420", stepsVal.text.toString())
+        assertEquals("257", calVal.text.toString())
+        assertEquals("3.04", distVal.text.toString())
+        assertEquals("MI", distLabel.text.toString())
+
+        // Reapply with Kilometers unit
+        val kmViews = WidgetUpdater.buildFitnessRemoteViews(
+            context = context,
+            activity = activity,
+            config = WidgetConfig(distanceUnit = DistanceUnit.KILOMETERS)
+        )
+        kmViews.reapply(context, inflated)
+        assertEquals("4.89", distVal.text.toString())
+        assertEquals("KM", distLabel.text.toString())
+
+        // Reapply when permission is not yet granted
+        val noPermViews = WidgetUpdater.buildFitnessRemoteViews(
+            context = context,
+            activity = activity.copy(hasPermission = false),
+            config = WidgetConfig()
+        )
+        noPermViews.reapply(context, inflated)
+        assertEquals("--", stepsVal.text.toString())
+        assertEquals("--", calVal.text.toString())
+        assertEquals("--", distVal.text.toString())
+        assertNull("Fitness widget must never launch an Activity", shadowApp.nextStartedActivity)
     }
 }

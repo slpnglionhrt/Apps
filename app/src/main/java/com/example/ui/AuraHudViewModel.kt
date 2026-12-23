@@ -3,11 +3,18 @@ package com.example.ui
 import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.ActivityTracker
 import com.example.data.TelemetryReader
 import com.example.data.WidgetConfigRepository
 import com.example.model.ClockStyle
+import com.example.model.DistanceUnit
 import com.example.model.MemoryUnit
 import com.example.model.SurfaceStyle
 import com.example.model.TelemetryLine
@@ -16,6 +23,7 @@ import com.example.model.TempUnit
 import com.example.model.TextTone
 import com.example.model.WidgetConfig
 import com.example.model.WidgetSizeTier
+import com.example.widget.AuraFitnessWidgetProvider
 import com.example.widget.AuraHudWidgetProvider
 import com.example.widget.WidgetUpdateWorker
 import com.example.widget.WidgetUpdater
@@ -43,6 +51,7 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
 
     private val configRepository = WidgetConfigRepository(application)
     private val telemetryReader = TelemetryReader(application, configRepository)
+    private var stepSensorListener: SensorEventListener? = null
 
     private val _uiState = MutableStateFlow(AuraHudUiState())
     val uiState: StateFlow<AuraHudUiState> = _uiState.asStateFlow()
@@ -50,8 +59,48 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     init {
         WidgetUpdateWorker.schedulePeriodic(application)
         observeConfig()
+        registerLiveStepSensor()
         startLiveTelemetryLoop()
         startClockLoop()
+    }
+
+    private fun registerLiveStepSensor() {
+        unregisterLiveStepSensor()
+        val app = getApplication<Application>()
+        if (!ActivityTracker.hasActivityPermission(app)) return
+        val sensorManager = app.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        val stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent?) {
+                val rawCounter = event?.values?.firstOrNull()?.toLong() ?: return
+                viewModelScope.launch {
+                    val activity = ActivityTracker.recordLiveSensorCounter(app, configRepository, rawCounter)
+                    _uiState.update { state ->
+                        val currentSnap = state.snapshot ?: return@update state
+                        state.copy(snapshot = currentSnap.copy(activity = activity))
+                    }
+                    WidgetUpdater.updateFitnessWidgets(app)
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (runCatching { sensorManager.registerListener(listener, stepSensor, SensorManager.SENSOR_DELAY_UI) }.getOrDefault(false)) {
+            stepSensorListener = listener
+        }
+    }
+
+    private fun unregisterLiveStepSensor() {
+        val listener = stepSensorListener ?: return
+        stepSensorListener = null
+        val sensorManager = getApplication<Application>().getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        runCatching { sensorManager?.unregisterListener(listener) }
+    }
+
+    override fun onCleared() {
+        unregisterLiveStepSensor()
+        super.onCleared()
     }
 
     private fun observeConfig() {
@@ -92,8 +141,9 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     private fun queryActiveWidgetCount(): Int {
         val ctx = getApplication<Application>()
         val manager = AppWidgetManager.getInstance(ctx)
-        val ids = manager.getAppWidgetIds(ComponentName(ctx, AuraHudWidgetProvider::class.java))
-        return ids.size
+        val hudIds = manager.getAppWidgetIds(ComponentName(ctx, AuraHudWidgetProvider::class.java))
+        val fitnessIds = manager.getAppWidgetIds(ComponentName(ctx, AuraFitnessWidgetProvider::class.java))
+        return hudIds.size + fitnessIds.size
     }
 
     fun refreshNow(requestFreshLocation: Boolean = true, pushToWidgets: Boolean = true) {
@@ -127,6 +177,20 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
         } else {
             _uiState.update {
                 it.copy(statusBanner = "Location denied. You can still set a manual city for sunrise & sunset.")
+            }
+        }
+    }
+
+    fun onActivityPermissionResult(granted: Boolean) {
+        if (granted) {
+            registerLiveStepSensor()
+            refreshNow(requestFreshLocation = false, pushToWidgets = true)
+            _uiState.update {
+                it.copy(statusBanner = "Step counter enabled for your 3×1 Activity widget.")
+            }
+        } else {
+            _uiState.update {
+                it.copy(statusBanner = "Physical activity permission is needed to track daily steps, calories, and distance.")
             }
         }
     }
@@ -180,6 +244,7 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     fun setClockStyle(style: ClockStyle) = updateConfigAndWidgets { it.copy(clockStyle = style) }
     fun setTempUnit(unit: TempUnit) = updateConfigAndWidgets { it.copy(tempUnit = unit) }
     fun setMemoryUnit(unit: MemoryUnit) = updateConfigAndWidgets { it.copy(memoryUnit = unit) }
+    fun setDistanceUnit(unit: DistanceUnit) = updateConfigAndWidgets { it.copy(distanceUnit = unit) }
     fun setSurfaceStyle(style: SurfaceStyle) = updateConfigAndWidgets { it.copy(surfaceStyle = style) }
     fun setTextTone(tone: TextTone) = updateConfigAndWidgets { it.copy(textTone = tone) }
     fun setShowClock(show: Boolean) = updateConfigAndWidgets { it.copy(showClock = show) }

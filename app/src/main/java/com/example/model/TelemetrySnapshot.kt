@@ -70,6 +70,14 @@ data class SystemTelemetry(
     val storageUsedBytes: Long
 )
 
+data class ActivityTelemetry(
+    val stepsToday: Long = 0L,
+    val caloriesKcal: Int = 0,
+    val distanceMeters: Double = 0.0,
+    val hasPermission: Boolean = false,
+    val hasStepSensor: Boolean = true
+)
+
 data class TelemetrySnapshot(
     val location: LocationTelemetry,
     val solar: SolarTelemetry,
@@ -77,5 +85,6 @@ data class TelemetrySnapshot(
     val battery: BatteryTelemetry,
     val memory: MemoryTelemetry,
     val system: SystemTelemetry,
+    val activity: ActivityTelemetry = ActivityTelemetry(),
     val capturedAtMillis: Long = System.currentTimeMillis()
 )

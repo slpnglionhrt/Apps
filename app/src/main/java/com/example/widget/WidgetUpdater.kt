@@ -13,10 +13,13 @@ import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
+import com.example.data.ActivityTracker
 import com.example.data.TelemetryFormatters
 import com.example.data.TelemetryReader
 import com.example.data.WidgetConfigRepository
+import com.example.model.ActivityTelemetry
 import com.example.model.ClockStyle
+import com.example.model.DistanceUnit
 import com.example.model.SurfaceStyle
 import com.example.model.TelemetryLine
 import com.example.model.TelemetrySnapshot
@@ -51,32 +54,82 @@ object WidgetUpdater {
         R.id.widget_stat_slot_5
     )
 
+    fun hasAnyActiveWidgets(context: Context): Boolean {
+        val manager = AppWidgetManager.getInstance(context)
+        val hudIds = manager.getAppWidgetIds(ComponentName(context, AuraHudWidgetProvider::class.java))
+        val fitnessIds = manager.getAppWidgetIds(ComponentName(context, AuraFitnessWidgetProvider::class.java))
+        return hudIds.isNotEmpty() || fitnessIds.isNotEmpty()
+    }
+
     suspend fun updateAllWidgets(
         context: Context,
         requestFreshLocation: Boolean = false
     ) {
         cancelLegacyLaunchPendingIntents(context)
         val manager = AppWidgetManager.getInstance(context)
-        val component = ComponentName(context, AuraHudWidgetProvider::class.java)
-        val ids = manager.getAppWidgetIds(component)
-        if (ids.isEmpty()) {
+        val hudIds = manager.getAppWidgetIds(ComponentName(context, AuraHudWidgetProvider::class.java))
+        val fitnessIds = manager.getAppWidgetIds(ComponentName(context, AuraFitnessWidgetProvider::class.java))
+
+        if (hudIds.isEmpty() && fitnessIds.isEmpty()) {
             WidgetUpdateWorker.cancelAll(context)
             return
         }
 
         val repo = WidgetConfigRepository(context)
         val config = repo.getConfig()
-        val reader = TelemetryReader(context, repo)
-        val snapshot = reader.captureSnapshot(config, requestFreshLocation)
 
-        for (appWidgetId in ids) {
-            updateSingleWidget(context, manager, appWidgetId, snapshot, config)
+        if (hudIds.isNotEmpty()) {
+            val reader = TelemetryReader(context, repo)
+            val snapshot = reader.captureSnapshot(config, requestFreshLocation)
+
+            for (appWidgetId in hudIds) {
+                updateSingleWidget(context, manager, appWidgetId, snapshot, config)
+            }
+            for (appWidgetId in fitnessIds) {
+                val fitnessViews = buildFitnessRemoteViews(context, snapshot.activity, config)
+                manager.updateAppWidget(appWidgetId, fitnessViews)
+            }
+
+            WidgetUpdateWorker.syncAdaptiveSchedule(
+                context = context,
+                isActivelyCharging = snapshot.battery.isCharging && !snapshot.battery.isFull
+            )
+        } else {
+            val activity = ActivityTracker.readActivity(context, repo)
+            for (appWidgetId in fitnessIds) {
+                val fitnessViews = buildFitnessRemoteViews(context, activity, config)
+                manager.updateAppWidget(appWidgetId, fitnessViews)
+            }
+            WidgetUpdateWorker.schedulePeriodic(context)
         }
+    }
 
-        WidgetUpdateWorker.syncAdaptiveSchedule(
-            context = context,
-            isActivelyCharging = snapshot.battery.isCharging && !snapshot.battery.isFull
-        )
+    suspend fun updateFitnessWidgets(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val fitnessIds = manager.getAppWidgetIds(ComponentName(context, AuraFitnessWidgetProvider::class.java))
+        if (fitnessIds.isEmpty()) {
+            if (!hasAnyActiveWidgets(context)) {
+                WidgetUpdateWorker.cancelAll(context)
+            }
+            return
+        }
+        val repo = WidgetConfigRepository(context)
+        val config = repo.getConfig()
+        val activity = ActivityTracker.readActivity(context, repo)
+        for (appWidgetId in fitnessIds) {
+            val fitnessViews = buildFitnessRemoteViews(context, activity, config)
+            manager.updateAppWidget(appWidgetId, fitnessViews)
+        }
+        WidgetUpdateWorker.schedulePeriodic(context)
+    }
+
+    suspend fun updateFitnessWidgetById(context: Context, appWidgetId: Int) {
+        val manager = AppWidgetManager.getInstance(context)
+        val repo = WidgetConfigRepository(context)
+        val config = repo.getConfig()
+        val activity = ActivityTracker.readActivity(context, repo)
+        val fitnessViews = buildFitnessRemoteViews(context, activity, config)
+        manager.updateAppWidget(appWidgetId, fitnessViews)
     }
 
     suspend fun updateWidgetById(
@@ -363,6 +416,104 @@ object WidgetUpdater {
             R.id.widget_solar_container
         ) + STAT_SLOT_IDS
         for (viewId in nonInteractiveViewIds) {
+            views.setOnClickPendingIntent(viewId, noOpPendingIntent)
+        }
+        return views
+    }
+
+    internal fun buildFitnessRemoteViews(
+        context: Context,
+        activity: ActivityTelemetry,
+        config: WidgetConfig
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_fitness_3x1)
+
+        val bgRes = when (config.surfaceStyle) {
+            SurfaceStyle.TRANSPARENT -> R.drawable.widget_bg_transparent
+            SurfaceStyle.FROSTED_GLASS -> R.drawable.widget_bg_frosted
+            SurfaceStyle.OBSIDIAN -> R.drawable.widget_bg_obsidian
+        }
+        views.setInt(R.id.fitness_widget_root, "setBackgroundResource", bgRes)
+
+        val primaryColor = when (config.textTone) {
+            TextTone.PURE_WHITE -> Color.parseColor("#FFFFFFFF")
+            TextTone.WARM_IVORY -> Color.parseColor("#FFFFF4DF")
+            TextTone.INK_DARK -> Color.parseColor("#FF14211D")
+        }
+        val secondaryColor = when (config.textTone) {
+            TextTone.PURE_WHITE -> Color.parseColor("#E6FFFFFF")
+            TextTone.WARM_IVORY -> Color.parseColor("#E6F6E5C5")
+            TextTone.INK_DARK -> Color.parseColor("#D91A2A25")
+        }
+        val dividerColor = when (config.textTone) {
+            TextTone.INK_DARK -> Color.parseColor("#3314211D")
+            else -> Color.parseColor("#38FFFFFF")
+        }
+        val stepsTint = when (config.textTone) {
+            TextTone.INK_DARK -> Color.parseColor("#FF16794B")
+            else -> Color.parseColor("#FF6BE2A8")
+        }
+        val caloriesTint = when (config.textTone) {
+            TextTone.INK_DARK -> Color.parseColor("#FFB55E00")
+            else -> Color.parseColor("#FFF4B860")
+        }
+        val distanceTint = when (config.textTone) {
+            TextTone.INK_DARK -> Color.parseColor("#FF1A6FA8")
+            else -> Color.parseColor("#FF7CCBF7")
+        }
+
+        val stepsText = if (activity.hasPermission) {
+            TelemetryFormatters.formatStepsCount(activity.stepsToday)
+        } else {
+            "--"
+        }
+        val caloriesText = if (activity.hasPermission) {
+            TelemetryFormatters.formatCaloriesValue(activity.caloriesKcal)
+        } else {
+            "--"
+        }
+        val distanceText = if (activity.hasPermission) {
+            TelemetryFormatters.formatDistanceValue(activity.distanceMeters, config.distanceUnit)
+        } else {
+            "--"
+        }
+        val distanceLabel = when (config.distanceUnit) {
+            DistanceUnit.MILES -> context.getString(R.string.activity_label_miles)
+            DistanceUnit.KILOMETERS -> context.getString(R.string.activity_label_km)
+        }
+
+        views.setTextViewText(R.id.fitness_steps_value, stepsText)
+        views.setTextViewText(R.id.fitness_calories_value, caloriesText)
+        views.setTextViewText(R.id.fitness_distance_value, distanceText)
+        views.setTextViewText(R.id.fitness_steps_label, context.getString(R.string.activity_label_steps))
+        views.setTextViewText(R.id.fitness_calories_label, context.getString(R.string.activity_label_calories))
+        views.setTextViewText(R.id.fitness_distance_label, distanceLabel)
+
+        views.setTextColor(R.id.fitness_steps_value, primaryColor)
+        views.setTextColor(R.id.fitness_calories_value, primaryColor)
+        views.setTextColor(R.id.fitness_distance_value, primaryColor)
+        views.setTextColor(R.id.fitness_steps_label, secondaryColor)
+        views.setTextColor(R.id.fitness_calories_label, secondaryColor)
+        views.setTextColor(R.id.fitness_distance_label, secondaryColor)
+
+        views.setInt(R.id.fitness_steps_icon, "setColorFilter", stepsTint)
+        views.setInt(R.id.fitness_calories_icon, "setColorFilter", caloriesTint)
+        views.setInt(R.id.fitness_distance_icon, "setColorFilter", distanceTint)
+        views.setInt(R.id.fitness_divider_1, "setBackgroundColor", dividerColor)
+        views.setInt(R.id.fitness_divider_2, "setBackgroundColor", dividerColor)
+
+        // Bind silent no-op broadcast PendingIntent so tapping the 3x1 widget does not launch the app
+        val noOpPendingIntent = buildNoOpPendingIntent(context)
+        val nonInteractiveIds = intArrayOf(
+            R.id.fitness_widget_root,
+            R.id.fitness_steps_col,
+            R.id.fitness_calories_col,
+            R.id.fitness_distance_col,
+            R.id.fitness_steps_value,
+            R.id.fitness_calories_value,
+            R.id.fitness_distance_value
+        )
+        for (viewId in nonInteractiveIds) {
             views.setOnClickPendingIntent(viewId, noOpPendingIntent)
         }
         return views

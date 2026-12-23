@@ -27,4 +27,14 @@
     <string name="sunset_label">Sunset</string>
     <string name="charging_estimating">Estimating time…</string>
     <string name="charging_full">Fully Charged</string>
+
+    <string name="fitness_widget_name">AuraHUD Steps &amp; Activity</string>
+    <string name="fitness_widget_description">Compact 3×1 bar showing daily steps, calories burned, and total distance traveled.</string>
+    <string name="pin_fitness_widget_button">Add 3×1 Activity Widget</string>
+    <string name="pin_fitness_widget_requested">3×1 Activity widget placement requested on your home screen.</string>
+    <string name="action_grant_activity">Enable Step Counter</string>
+    <string name="activity_label_steps">STEPS</string>
+    <string name="activity_label_calories">KCAL</string>
+    <string name="activity_label_miles">MI</string>
+    <string name="activity_label_km">KM</string>
 </resources>

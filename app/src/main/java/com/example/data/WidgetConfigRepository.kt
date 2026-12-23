@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.ClockStyle
+import com.example.model.DistanceUnit
 import com.example.model.MemoryUnit
 import com.example.model.SurfaceStyle
 import com.example.model.TelemetryLine
@@ -35,12 +36,20 @@ data class CachedScreenDrain(
     val updatedAtMillis: Long
 )
 
+data class DailyStepState(
+    val dateKey: String?,
+    val baselineCounter: Long?,
+    val lastCounter: Long?,
+    val todayOffset: Long
+)
+
 class WidgetConfigRepository(private val context: Context) {
 
     private object Keys {
         val CLOCK_STYLE = stringPreferencesKey("clock_style")
         val TEMP_UNIT = stringPreferencesKey("temp_unit")
         val MEMORY_UNIT = stringPreferencesKey("memory_unit")
+        val DISTANCE_UNIT = stringPreferencesKey("distance_unit")
         val SURFACE_STYLE = stringPreferencesKey("surface_style")
         val TEXT_TONE = stringPreferencesKey("text_tone")
         val SHOW_CLOCK = booleanPreferencesKey("show_clock")
@@ -63,6 +72,10 @@ class WidgetConfigRepository(private val context: Context) {
         val CACHED_UPDATED_AT = longPreferencesKey("cached_updated_at")
         val SCREEN_DRAIN_MA = doublePreferencesKey("screen_drain_ma")
         val SCREEN_DRAIN_UPDATED_AT = longPreferencesKey("screen_drain_updated_at")
+        val STEPS_DATE_KEY = stringPreferencesKey("steps_date_key")
+        val STEPS_BASELINE_COUNTER = longPreferencesKey("steps_baseline_counter")
+        val STEPS_LAST_COUNTER = longPreferencesKey("steps_last_counter")
+        val STEPS_TODAY_OFFSET = longPreferencesKey("steps_today_offset")
     }
 
     val configFlow: Flow<WidgetConfig> = context.auraHudDataStore.data.map { prefs ->
@@ -78,6 +91,7 @@ class WidgetConfigRepository(private val context: Context) {
             prefs[Keys.CLOCK_STYLE] = updated.clockStyle.name
             prefs[Keys.TEMP_UNIT] = updated.tempUnit.name
             prefs[Keys.MEMORY_UNIT] = updated.memoryUnit.name
+            prefs[Keys.DISTANCE_UNIT] = updated.distanceUnit.name
             prefs[Keys.SURFACE_STYLE] = updated.surfaceStyle.name
             prefs[Keys.TEXT_TONE] = updated.textTone.name
             prefs[Keys.SHOW_CLOCK] = updated.showClock
@@ -151,11 +165,43 @@ class WidgetConfigRepository(private val context: Context) {
         )
     }
 
+    suspend fun getDailyStepState(): DailyStepState {
+        val prefs = context.auraHudDataStore.data.first()
+        return DailyStepState(
+            dateKey = prefs[Keys.STEPS_DATE_KEY],
+            baselineCounter = prefs[Keys.STEPS_BASELINE_COUNTER],
+            lastCounter = prefs[Keys.STEPS_LAST_COUNTER],
+            todayOffset = prefs[Keys.STEPS_TODAY_OFFSET] ?: 0L
+        )
+    }
+
+    suspend fun saveDailyStepState(state: DailyStepState) {
+        context.auraHudDataStore.edit { prefs ->
+            if (state.dateKey != null) {
+                prefs[Keys.STEPS_DATE_KEY] = state.dateKey
+            } else {
+                prefs.remove(Keys.STEPS_DATE_KEY)
+            }
+            if (state.baselineCounter != null) {
+                prefs[Keys.STEPS_BASELINE_COUNTER] = state.baselineCounter
+            } else {
+                prefs.remove(Keys.STEPS_BASELINE_COUNTER)
+            }
+            if (state.lastCounter != null) {
+                prefs[Keys.STEPS_LAST_COUNTER] = state.lastCounter
+            } else {
+                prefs.remove(Keys.STEPS_LAST_COUNTER)
+            }
+            prefs[Keys.STEPS_TODAY_OFFSET] = state.todayOffset
+        }
+    }
+
     private fun Preferences.toWidgetConfig(): WidgetConfig {
         return WidgetConfig(
             clockStyle = enumValueOrDefault(this[Keys.CLOCK_STYLE], ClockStyle.STANDARD_COLON),
             tempUnit = enumValueOrDefault(this[Keys.TEMP_UNIT], TempUnit.FAHRENHEIT),
             memoryUnit = enumValueOrDefault(this[Keys.MEMORY_UNIT], MemoryUnit.GB),
+            distanceUnit = enumValueOrDefault(this[Keys.DISTANCE_UNIT], DistanceUnit.MILES),
             surfaceStyle = enumValueOrDefault(this[Keys.SURFACE_STYLE], SurfaceStyle.TRANSPARENT),
             textTone = enumValueOrDefault(this[Keys.TEXT_TONE], TextTone.PURE_WHITE),
             showClock = this[Keys.SHOW_CLOCK] ?: true,
