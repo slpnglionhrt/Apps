@@ -61,7 +61,8 @@ class TelemetryReader(
 
     suspend fun captureSnapshot(
         config: WidgetConfig,
-        requestFreshLocation: Boolean = false
+        requestFreshLocation: Boolean = false,
+        forceActivityRefresh: Boolean = false
     ): TelemetrySnapshot = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val location = readLocation(config, requestFreshLocation)
@@ -81,7 +82,13 @@ class TelemetryReader(
         val battery = readBattery(now)
         val memory = readMemory()
         val system = readSystem()
-        val activity = ActivityTracker.readActivity(context, configRepository, config.activityDataSource, now)
+        val activity = ActivityTracker.readActivity(
+            context = context,
+            configRepository = configRepository,
+            dataSource = config.activityDataSource,
+            nowMillis = now,
+            forceRefresh = forceActivityRefresh
+        )
 
         TelemetrySnapshot(
             location = location,

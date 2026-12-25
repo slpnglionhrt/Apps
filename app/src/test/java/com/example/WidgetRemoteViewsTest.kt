@@ -280,4 +280,50 @@ class WidgetRemoteViewsTest {
         assertEquals(R.drawable.widget_bg_light_frosted, WidgetUpdater.surfaceBackgroundRes(independentConfig.fitnessSurfaceStyle))
         assertEquals(R.drawable.widget_bg_transparent, WidgetUpdater.surfaceBackgroundRes(independentConfig.surfaceStyle))
     }
+
+    @Test
+    fun fitness3x1Widget_switchingAllMetricIconAccentsPreservesHealthConnectValues() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val syncedActivity = ActivityTelemetry(
+            stepsToday = 9_876L,
+            caloriesKcal = 542,
+            distanceMeters = 7_520.0,
+            hasPermission = true,
+            hasAllHealthPermissions = true,
+            hasBackgroundPermission = true,
+            supportsBackgroundRead = true,
+            hasStepSensor = true
+        )
+
+        var inflated: android.view.View? = null
+        for (tone in TextTone.entries) {
+            for (accent in FitnessAccentStyle.entries) {
+                val cfg = WidgetConfig(
+                    fitnessTextTone = tone,
+                    fitnessAccentStyle = accent,
+                    distanceUnit = DistanceUnit.MILES
+                )
+                val views = WidgetUpdater.buildFitnessRemoteViews(context, syncedActivity, cfg)
+                if (inflated == null) {
+                    inflated = views.apply(context, FrameLayout(context))
+                } else {
+                    views.reapply(context, inflated)
+                }
+
+                val stepsText = inflated.findViewById<TextView>(R.id.fitness_steps_value).text.toString()
+                val calText = inflated.findViewById<TextView>(R.id.fitness_calories_value).text.toString()
+                val distText = inflated.findViewById<TextView>(R.id.fitness_distance_value).text.toString()
+                val stepsIcon = inflated.findViewById<android.widget.ImageView>(R.id.fitness_steps_icon)
+                val calIcon = inflated.findViewById<android.widget.ImageView>(R.id.fitness_calories_icon)
+                val distIcon = inflated.findViewById<android.widget.ImageView>(R.id.fitness_distance_icon)
+
+                assertEquals("Steps must never reset when changing accent $accent / tone $tone", "9,876", stepsText)
+                assertEquals("Calories must never reset when changing accent $accent / tone $tone", "542", calText)
+                assertEquals("Distance must never reset when changing accent $accent / tone $tone", "4.67", distText)
+                assertNotNull("Steps icon should have colorFilter for $accent", stepsIcon.colorFilter)
+                assertNotNull("Calories icon should have colorFilter for $accent", calIcon.colorFilter)
+                assertNotNull("Distance icon should have colorFilter for $accent", distIcon.colorFilter)
+            }
+        }
+    }
 }

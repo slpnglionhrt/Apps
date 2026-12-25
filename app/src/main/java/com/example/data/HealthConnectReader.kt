@@ -18,14 +18,17 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import com.example.model.ActivityDataSource
 import com.example.model.ActivityTelemetry
 import com.example.model.HealthConnectStatus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
 object HealthConnectReader {
 
     private const val PROVIDER_PACKAGE_NAME = "com.google.android.apps.healthdata"
+    internal const val MIN_SYNC_INTERVAL_MS = 30_000L
+    internal const val MIN_UNGRANTED_CHECK_INTERVAL_MS = 5_000L
 
     val READ_STEPS_PERMISSION: String = HealthPermission.getReadPermission(StepsRecord::class)
     val READ_ACTIVE_CALORIES_PERMISSION: String = HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
@@ -40,6 +43,20 @@ object HealthConnectReader {
         READ_DISTANCE_PERMISSION
     )
 
+    private data class MemoryCacheEntry(
+        val dateKey: String,
+        val telemetry: ActivityTelemetry,
+        val fetchedAtMillis: Long
+    )
+
+    private val syncMutex = Mutex()
+    @Volatile
+    private var memoryCache: MemoryCacheEntry? = null
+
+    fun invalidateCache() {
+        memoryCache = null
+    }
+
     fun getStatus(context: Context): HealthConnectStatus {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return HealthConnectStatus.UNAVAILABLE
@@ -50,7 +67,7 @@ object HealthConnectReader {
     @RequiresApi(Build.VERSION_CODES.O)
     private fun getStatusApi26(context: Context): HealthConnectStatus {
         val status = runCatching {
-            HealthConnectClient.getSdkStatus(context, PROVIDER_PACKAGE_NAME)
+            HealthConnectClient.getSdkStatus(context)
         }.getOrDefault(HealthConnectClient.SDK_UNAVAILABLE)
 
         return when (status) {
@@ -107,7 +124,8 @@ object HealthConnectReader {
     suspend fun readTodayActivity(
         context: Context,
         configRepository: WidgetConfigRepository,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        forceRefresh: Boolean = false
     ): ActivityTelemetry {
         val hasSensor = ActivityTracker.hasStepCounterSensor(context)
         val status = getStatus(context)
@@ -125,7 +143,15 @@ object HealthConnectReader {
                 healthConnectStatus = status
             )
         }
-        return readTodayActivityApi26(context, configRepository, nowMillis, hasSensor)
+        return syncMutex.withLock {
+            readTodayActivityApi26(
+                context = context,
+                configRepository = configRepository,
+                nowMillis = nowMillis,
+                hasSensor = hasSensor,
+                forceRefresh = forceRefresh
+            )
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -133,36 +159,61 @@ object HealthConnectReader {
         context: Context,
         configRepository: WidgetConfigRepository,
         nowMillis: Long,
-        hasSensor: Boolean
+        hasSensor: Boolean,
+        forceRefresh: Boolean
     ): ActivityTelemetry {
         val todayKey = ActivityTracker.todayDateKey(nowMillis)
+        val memForToday = memoryCache?.takeIf { it.dateKey == todayKey }
+
+        // Throttle Health Connect IPC so frequent UI telemetry ticks or styling changes
+        // never trip Health Connect rate limits or clear valid synced totals.
+        if (!forceRefresh && memForToday != null) {
+            val ageMs = (nowMillis - memForToday.fetchedAtMillis).coerceAtLeast(0L)
+            val cooldownMs = if (memForToday.telemetry.hasPermission) {
+                MIN_SYNC_INTERVAL_MS
+            } else {
+                MIN_UNGRANTED_CHECK_INTERVAL_MS
+            }
+            if (ageMs < cooldownMs) {
+                return memForToday.telemetry
+            }
+        }
+
         val cached = configRepository.getCachedHealthActivity()
-        val cachedForToday = cached.takeIf { it.dateKey == todayKey }
+        val cachedForToday = cached.takeIf { it.dateKey == todayKey && it.updatedAtMillis > 0L }
 
         val client = runCatching { HealthConnectClient.getOrCreate(context) }.getOrNull()
-            ?: return ActivityTelemetry(
-                stepsToday = cachedForToday?.stepsToday ?: 0L,
-                caloriesKcal = cachedForToday?.caloriesKcal ?: 0,
-                distanceMeters = cachedForToday?.distanceMeters ?: 0.0,
-                hasPermission = false,
-                hasAllHealthPermissions = false,
-                hasBackgroundPermission = false,
-                supportsBackgroundRead = false,
-                hasStepSensor = hasSensor,
-                dataSource = ActivityDataSource.HEALTH_CONNECT,
-                healthConnectStatus = HealthConnectStatus.UNAVAILABLE
+            ?: return preserveFallbackOnTransientError(
+                memForToday = memForToday?.telemetry,
+                cachedForToday = cachedForToday,
+                hasSensor = hasSensor,
+                fallbackStatus = HealthConnectStatus.UNAVAILABLE
             )
 
         val supportsBg = runCatching {
             client.features.getFeatureStatus(
                 HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND
             ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
-        }.getOrDefault(false)
+        }.getOrDefault(memForToday?.telemetry?.supportsBackgroundRead ?: false)
 
-        val granted: Set<String> = runCatching {
+        val grantedResult = runCatching {
             client.permissionController.getGrantedPermissions()
-        }.getOrDefault(emptySet())
+        }
+        if (grantedResult.isFailure) {
+            // Transient IPC / rate-limit failure checking permissions: NEVER reset synced
+            // numbers or flip hasPermission to false when we already have today's synced data.
+            val preserved = preserveFallbackOnTransientError(
+                memForToday = memForToday?.telemetry,
+                cachedForToday = cachedForToday,
+                hasSensor = hasSensor,
+                supportsBg = supportsBg,
+                fallbackStatus = HealthConnectStatus.AVAILABLE
+            )
+            memoryCache = MemoryCacheEntry(todayKey, preserved, nowMillis)
+            return preserved
+        }
 
+        val granted = grantedResult.getOrThrow()
         val hasStepsPerm = READ_STEPS_PERMISSION in granted
         val hasTotalCalPerm = READ_TOTAL_CALORIES_PERMISSION in granted
         val hasActiveCalPerm = READ_ACTIVE_CALORIES_PERMISSION in granted
@@ -172,7 +223,7 @@ object HealthConnectReader {
         val hasBgPerm = READ_BACKGROUND_PERMISSION in granted
 
         if (!hasAnyCorePerm) {
-            return ActivityTelemetry(
+            val ungranted = ActivityTelemetry(
                 stepsToday = 0L,
                 caloriesKcal = 0,
                 distanceMeters = 0.0,
@@ -184,6 +235,8 @@ object HealthConnectReader {
                 dataSource = ActivityDataSource.HEALTH_CONNECT,
                 healthConnectStatus = HealthConnectStatus.AVAILABLE
             )
+            memoryCache = MemoryCacheEntry(todayKey, ungranted, nowMillis)
+            return ungranted
         }
 
         val metrics = buildSet<AggregateMetric<*>> {
@@ -195,7 +248,7 @@ object HealthConnectReader {
 
         val zone = ZoneId.systemDefault()
         val nowInstant = Instant.ofEpochMilli(nowMillis)
-        val startOfDayInstant = LocalDate.ofInstant(nowInstant, zone).atStartOfDay(zone).toInstant()
+        val startOfDayInstant = startOfDayInstantApi26(nowMillis, zone)
         val endInstant = if (nowInstant.isAfter(startOfDayInstant)) {
             nowInstant
         } else {
@@ -212,12 +265,15 @@ object HealthConnectReader {
         }.getOrNull()
 
         if (aggregateResult == null) {
-            // Usually occurs if reading from background without READ_HEALTH_DATA_IN_BACKGROUND:
-            // preserve the latest today's Health Connect totals so the 3x1 widget never blanks out.
-            return ActivityTelemetry(
-                stepsToday = cachedForToday?.stepsToday ?: 0L,
-                caloriesKcal = cachedForToday?.caloriesKcal ?: 0,
-                distanceMeters = cachedForToday?.distanceMeters ?: 0.0,
+            // Usually occurs if reading from background without READ_HEALTH_DATA_IN_BACKGROUND
+            // or during transient Health Connect rate limiting: preserve latest today's totals.
+            val preserved = ActivityTelemetry(
+                stepsToday = memForToday?.telemetry?.takeIf { it.hasPermission }?.stepsToday
+                    ?: cachedForToday?.stepsToday ?: 0L,
+                caloriesKcal = memForToday?.telemetry?.takeIf { it.hasPermission }?.caloriesKcal
+                    ?: cachedForToday?.caloriesKcal ?: 0,
+                distanceMeters = memForToday?.telemetry?.takeIf { it.hasPermission }?.distanceMeters
+                    ?: cachedForToday?.distanceMeters ?: 0.0,
                 hasPermission = true,
                 hasAllHealthPermissions = hasAllCorePerm,
                 hasBackgroundPermission = hasBgPerm,
@@ -226,6 +282,8 @@ object HealthConnectReader {
                 dataSource = ActivityDataSource.HEALTH_CONNECT,
                 healthConnectStatus = HealthConnectStatus.AVAILABLE
             )
+            memoryCache = MemoryCacheEntry(todayKey, preserved, nowMillis)
+            return preserved
         }
 
         val steps = if (hasStepsPerm) {
@@ -263,7 +321,7 @@ object HealthConnectReader {
             updatedAtMillis = nowMillis
         )
 
-        return ActivityTelemetry(
+        val fresh = ActivityTelemetry(
             stepsToday = steps,
             caloriesKcal = calories,
             distanceMeters = distanceMeters,
@@ -274,6 +332,58 @@ object HealthConnectReader {
             hasStepSensor = hasSensor,
             dataSource = ActivityDataSource.HEALTH_CONNECT,
             healthConnectStatus = HealthConnectStatus.AVAILABLE
+        )
+        memoryCache = MemoryCacheEntry(todayKey, fresh, nowMillis)
+        return fresh
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    internal fun startOfDayInstantApi26(
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): Instant {
+        return Instant.ofEpochMilli(nowMillis)
+            .atZone(zone)
+            .toLocalDate()
+            .atStartOfDay(zone)
+            .toInstant()
+    }
+
+    internal fun preserveFallbackOnTransientError(
+        memForToday: ActivityTelemetry?,
+        cachedForToday: CachedHealthActivity?,
+        hasSensor: Boolean,
+        supportsBg: Boolean = memForToday?.supportsBackgroundRead ?: false,
+        fallbackStatus: HealthConnectStatus = HealthConnectStatus.AVAILABLE
+    ): ActivityTelemetry {
+        if (memForToday != null && memForToday.hasPermission) {
+            return memForToday
+        }
+        if (cachedForToday != null && cachedForToday.updatedAtMillis > 0L) {
+            return ActivityTelemetry(
+                stepsToday = cachedForToday.stepsToday,
+                caloriesKcal = cachedForToday.caloriesKcal,
+                distanceMeters = cachedForToday.distanceMeters,
+                hasPermission = true,
+                hasAllHealthPermissions = memForToday?.hasAllHealthPermissions ?: true,
+                hasBackgroundPermission = memForToday?.hasBackgroundPermission ?: false,
+                supportsBackgroundRead = supportsBg,
+                hasStepSensor = hasSensor,
+                dataSource = ActivityDataSource.HEALTH_CONNECT,
+                healthConnectStatus = fallbackStatus
+            )
+        }
+        return ActivityTelemetry(
+            stepsToday = 0L,
+            caloriesKcal = 0,
+            distanceMeters = 0.0,
+            hasPermission = false,
+            hasAllHealthPermissions = false,
+            hasBackgroundPermission = false,
+            supportsBackgroundRead = supportsBg,
+            hasStepSensor = hasSensor,
+            dataSource = ActivityDataSource.HEALTH_CONNECT,
+            healthConnectStatus = fallbackStatus
         )
     }
 

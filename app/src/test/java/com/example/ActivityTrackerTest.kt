@@ -1,10 +1,19 @@
 package com.example
 
 import com.example.data.ActivityTracker
+import com.example.data.CachedHealthActivity
 import com.example.data.DailyStepState
+import com.example.data.HealthConnectReader
 import com.example.data.TelemetryFormatters
+import com.example.model.ActivityDataSource
+import com.example.model.ActivityTelemetry
 import com.example.model.DistanceUnit
+import com.example.model.HealthConnectStatus
+import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActivityTrackerTest {
@@ -59,9 +68,73 @@ class ActivityTrackerTest {
 
     @Test
     fun healthConnectCaloriesResolver_prefersActiveThenTotalAndClampsZero() {
-        assertEquals(312, com.example.data.HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1850.0, activeCaloriesKcal = 312.4))
-        assertEquals(1850, com.example.data.HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1850.2, activeCaloriesKcal = null))
-        assertEquals(1420, com.example.data.HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1420.0, activeCaloriesKcal = 0.0))
-        assertEquals(0, com.example.data.HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = null, activeCaloriesKcal = null))
+        assertEquals(312, HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1850.0, activeCaloriesKcal = 312.4))
+        assertEquals(1850, HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1850.2, activeCaloriesKcal = null))
+        assertEquals(1420, HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = 1420.0, activeCaloriesKcal = 0.0))
+        assertEquals(0, HealthConnectReader.resolveCaloriesKcal(totalCaloriesKcal = null, activeCaloriesKcal = null))
+    }
+
+    @Test
+    fun healthConnectTransientError_preservesTodaySyncedTotalsInsteadOfResetting() {
+        val memSynced = ActivityTelemetry(
+            stepsToday = 8_240L,
+            caloriesKcal = 412,
+            distanceMeters = 6_250.0,
+            hasPermission = true,
+            hasAllHealthPermissions = true,
+            hasBackgroundPermission = true,
+            supportsBackgroundRead = true,
+            hasStepSensor = true,
+            dataSource = ActivityDataSource.HEALTH_CONNECT,
+            healthConnectStatus = HealthConnectStatus.AVAILABLE
+        )
+        val fromMem = HealthConnectReader.preserveFallbackOnTransientError(
+            memForToday = memSynced,
+            cachedForToday = null,
+            hasSensor = true
+        )
+        assertTrue(fromMem.hasPermission)
+        assertEquals(8_240L, fromMem.stepsToday)
+        assertEquals(412, fromMem.caloriesKcal)
+        assertEquals(6_250.0, fromMem.distanceMeters, 0.01)
+
+        val diskCached = CachedHealthActivity(
+            dateKey = "2026-12-24",
+            stepsToday = 5_110L,
+            caloriesKcal = 280,
+            distanceMeters = 3_900.0,
+            updatedAtMillis = 1_798_140_000_000L
+        )
+        val fromDisk = HealthConnectReader.preserveFallbackOnTransientError(
+            memForToday = null,
+            cachedForToday = diskCached,
+            hasSensor = true
+        )
+        assertTrue(fromDisk.hasPermission)
+        assertEquals(5_110L, fromDisk.stepsToday)
+        assertEquals(280, fromDisk.caloriesKcal)
+        assertEquals(3_900.0, fromDisk.distanceMeters, 0.01)
+
+        val noCache = HealthConnectReader.preserveFallbackOnTransientError(
+            memForToday = null,
+            cachedForToday = null,
+            hasSensor = false
+        )
+        assertFalse(noCache.hasPermission)
+        assertEquals(0L, noCache.stepsToday)
+    }
+
+    @Test
+    fun startOfDayInstantApi26_computesExactMidnightAcrossTimezones() {
+        val sampleUtc = Instant.parse("2026-12-24T18:45:30Z").toEpochMilli()
+
+        val utcMidnight = HealthConnectReader.startOfDayInstantApi26(sampleUtc, ZoneId.of("UTC"))
+        assertEquals(Instant.parse("2026-12-24T00:00:00Z"), utcMidnight)
+
+        val laMidnight = HealthConnectReader.startOfDayInstantApi26(sampleUtc, ZoneId.of("America/Los_Angeles"))
+        assertEquals(Instant.parse("2026-12-24T08:00:00Z"), laMidnight)
+
+        val tokyoMidnight = HealthConnectReader.startOfDayInstantApi26(sampleUtc, ZoneId.of("Asia/Tokyo"))
+        assertEquals(Instant.parse("2026-12-24T15:00:00Z"), tokyoMidnight)
     }
 }

@@ -62,9 +62,63 @@ object WidgetUpdater {
         return hudIds.isNotEmpty() || fitnessIds.isNotEmpty()
     }
 
+    fun pushSnapshotToWidgets(
+        context: Context,
+        snapshot: TelemetrySnapshot,
+        config: WidgetConfig
+    ) {
+        cancelLegacyLaunchPendingIntents(context)
+        val manager = AppWidgetManager.getInstance(context)
+        val hudIds = manager.getAppWidgetIds(ComponentName(context, AuraHudWidgetProvider::class.java))
+        val fitnessIds = manager.getAppWidgetIds(ComponentName(context, AuraFitnessWidgetProvider::class.java))
+
+        if (hudIds.isEmpty() && fitnessIds.isEmpty()) {
+            WidgetUpdateWorker.cancelAll(context)
+            return
+        }
+
+        for (appWidgetId in hudIds) {
+            updateSingleWidget(context, manager, appWidgetId, snapshot, config)
+        }
+        for (appWidgetId in fitnessIds) {
+            val fitnessViews = buildFitnessRemoteViews(context, snapshot.activity, config)
+            manager.updateAppWidget(appWidgetId, fitnessViews)
+        }
+
+        if (hudIds.isNotEmpty()) {
+            WidgetUpdateWorker.syncAdaptiveSchedule(
+                context = context,
+                isActivelyCharging = snapshot.battery.isCharging && !snapshot.battery.isFull
+            )
+        } else {
+            WidgetUpdateWorker.schedulePeriodic(context)
+        }
+    }
+
+    fun pushFitnessSnapshotToWidgets(
+        context: Context,
+        activity: ActivityTelemetry,
+        config: WidgetConfig
+    ) {
+        val manager = AppWidgetManager.getInstance(context)
+        val fitnessIds = manager.getAppWidgetIds(ComponentName(context, AuraFitnessWidgetProvider::class.java))
+        if (fitnessIds.isEmpty()) {
+            if (!hasAnyActiveWidgets(context)) {
+                WidgetUpdateWorker.cancelAll(context)
+            }
+            return
+        }
+        for (appWidgetId in fitnessIds) {
+            val fitnessViews = buildFitnessRemoteViews(context, activity, config)
+            manager.updateAppWidget(appWidgetId, fitnessViews)
+        }
+        WidgetUpdateWorker.schedulePeriodic(context)
+    }
+
     suspend fun updateAllWidgets(
         context: Context,
-        requestFreshLocation: Boolean = false
+        requestFreshLocation: Boolean = false,
+        forceActivityRefresh: Boolean = false
     ) {
         cancelLegacyLaunchPendingIntents(context)
         val manager = AppWidgetManager.getInstance(context)
@@ -81,31 +135,27 @@ object WidgetUpdater {
 
         if (hudIds.isNotEmpty()) {
             val reader = TelemetryReader(context, repo)
-            val snapshot = reader.captureSnapshot(config, requestFreshLocation)
-
-            for (appWidgetId in hudIds) {
-                updateSingleWidget(context, manager, appWidgetId, snapshot, config)
-            }
-            for (appWidgetId in fitnessIds) {
-                val fitnessViews = buildFitnessRemoteViews(context, snapshot.activity, config)
-                manager.updateAppWidget(appWidgetId, fitnessViews)
-            }
-
-            WidgetUpdateWorker.syncAdaptiveSchedule(
-                context = context,
-                isActivelyCharging = snapshot.battery.isCharging && !snapshot.battery.isFull
+            val snapshot = reader.captureSnapshot(
+                config = config,
+                requestFreshLocation = requestFreshLocation,
+                forceActivityRefresh = forceActivityRefresh
             )
+            pushSnapshotToWidgets(context, snapshot, config)
         } else {
-            val activity = ActivityTracker.readActivity(context, repo, config.activityDataSource)
-            for (appWidgetId in fitnessIds) {
-                val fitnessViews = buildFitnessRemoteViews(context, activity, config)
-                manager.updateAppWidget(appWidgetId, fitnessViews)
-            }
-            WidgetUpdateWorker.schedulePeriodic(context)
+            val activity = ActivityTracker.readActivity(
+                context = context,
+                configRepository = repo,
+                dataSource = config.activityDataSource,
+                forceRefresh = forceActivityRefresh
+            )
+            pushFitnessSnapshotToWidgets(context, activity, config)
         }
     }
 
-    suspend fun updateFitnessWidgets(context: Context) {
+    suspend fun updateFitnessWidgets(
+        context: Context,
+        forceActivityRefresh: Boolean = false
+    ) {
         val manager = AppWidgetManager.getInstance(context)
         val fitnessIds = manager.getAppWidgetIds(ComponentName(context, AuraFitnessWidgetProvider::class.java))
         if (fitnessIds.isEmpty()) {
@@ -116,12 +166,13 @@ object WidgetUpdater {
         }
         val repo = WidgetConfigRepository(context)
         val config = repo.getConfig()
-        val activity = ActivityTracker.readActivity(context, repo, config.activityDataSource)
-        for (appWidgetId in fitnessIds) {
-            val fitnessViews = buildFitnessRemoteViews(context, activity, config)
-            manager.updateAppWidget(appWidgetId, fitnessViews)
-        }
-        WidgetUpdateWorker.schedulePeriodic(context)
+        val activity = ActivityTracker.readActivity(
+            context = context,
+            configRepository = repo,
+            dataSource = config.activityDataSource,
+            forceRefresh = forceActivityRefresh
+        )
+        pushFitnessSnapshotToWidgets(context, activity, config)
     }
 
     suspend fun updateFitnessWidgetById(context: Context, appWidgetId: Int) {

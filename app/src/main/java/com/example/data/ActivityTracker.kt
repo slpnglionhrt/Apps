@@ -149,13 +149,15 @@ object ActivityTracker {
         context: Context,
         configRepository: WidgetConfigRepository,
         dataSource: ActivityDataSource = ActivityDataSource.HEALTH_CONNECT,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        forceRefresh: Boolean = false
     ): ActivityTelemetry {
         return when (dataSource) {
             ActivityDataSource.HEALTH_CONNECT -> HealthConnectReader.readTodayActivity(
                 context = context,
                 configRepository = configRepository,
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
+                forceRefresh = forceRefresh
             )
             ActivityDataSource.DEVICE_SENSOR -> readDeviceSensorActivity(
                 context = context,
@@ -194,7 +196,11 @@ object ActivityTracker {
             )
         }
 
-        val rawReading = sampleStepCounterOnce(sensorManager!!, stepSensor!!)
+        val rawReading = if (sensorManager != null && stepSensor != null) {
+            sampleStepCounterOnce(sensorManager, stepSensor)
+        } else {
+            null
+        }
         val stepsToday = if (rawReading != null) {
             val (updatedState, computed) = reconcileStepSample(stored, rawReading, todayKey)
             if (updatedState != stored) {

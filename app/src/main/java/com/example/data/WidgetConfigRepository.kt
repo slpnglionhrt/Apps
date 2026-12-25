@@ -21,6 +21,7 @@ import com.example.model.TempUnit
 import com.example.model.TextTone
 import com.example.model.WidgetConfig
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -98,9 +99,9 @@ class WidgetConfigRepository(private val context: Context) {
         val HC_UPDATED_AT = longPreferencesKey("hc_updated_at")
     }
 
-    val configFlow: Flow<WidgetConfig> = context.auraHudDataStore.data.map { prefs ->
-        prefs.toWidgetConfig()
-    }
+    val configFlow: Flow<WidgetConfig> = context.auraHudDataStore.data
+        .map { prefs -> prefs.toWidgetConfig() }
+        .distinctUntilChanged()
 
     suspend fun getConfig(): WidgetConfig = context.auraHudDataStore.data.first().toWidgetConfig()
 
@@ -238,11 +239,20 @@ class WidgetConfigRepository(private val context: Context) {
         distanceMeters: Double,
         updatedAtMillis: Long = System.currentTimeMillis()
     ) {
+        val safeSteps = stepsToday.coerceAtLeast(0L)
+        val safeCalories = caloriesKcal.coerceAtLeast(0)
+        val safeDistance = distanceMeters.coerceAtLeast(0.0)
         context.auraHudDataStore.edit { prefs ->
+            val unchanged = prefs[Keys.HC_DATE_KEY] == dateKey &&
+                prefs[Keys.HC_STEPS] == safeSteps &&
+                prefs[Keys.HC_CALORIES] == safeCalories &&
+                prefs[Keys.HC_DISTANCE_METERS] == safeDistance &&
+                (prefs[Keys.HC_UPDATED_AT] ?: 0L) > 0L
+            if (unchanged) return@edit
             prefs[Keys.HC_DATE_KEY] = dateKey
-            prefs[Keys.HC_STEPS] = stepsToday.coerceAtLeast(0L)
-            prefs[Keys.HC_CALORIES] = caloriesKcal.coerceAtLeast(0)
-            prefs[Keys.HC_DISTANCE_METERS] = distanceMeters.coerceAtLeast(0.0)
+            prefs[Keys.HC_STEPS] = safeSteps
+            prefs[Keys.HC_CALORIES] = safeCalories
+            prefs[Keys.HC_DISTANCE_METERS] = safeDistance
             prefs[Keys.HC_UPDATED_AT] = updatedAtMillis
         }
     }

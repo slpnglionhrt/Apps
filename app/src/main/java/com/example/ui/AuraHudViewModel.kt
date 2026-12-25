@@ -30,6 +30,7 @@ import com.example.widget.AuraFitnessWidgetProvider
 import com.example.widget.AuraHudWidgetProvider
 import com.example.widget.WidgetUpdateWorker
 import com.example.widget.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class AuraHudUiState(
     val snapshot: TelemetrySnapshot? = null,
@@ -55,6 +57,9 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     private val configRepository = WidgetConfigRepository(application)
     private val telemetryReader = TelemetryReader(application, configRepository)
     private var stepSensorListener: SensorEventListener? = null
+    @Volatile
+    private var hasLoadedInitialConfig = false
+    private var hasHandledFirstResume = false
 
     private val _uiState = MutableStateFlow(AuraHudUiState())
     val uiState: StateFlow<AuraHudUiState> = _uiState.asStateFlow()
@@ -77,14 +82,17 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent?) {
                 val rawCounter = event?.values?.firstOrNull()?.toLong() ?: return
-                if (_uiState.value.config.activityDataSource != ActivityDataSource.DEVICE_SENSOR) return
+                val currentConfig = _uiState.value.config
+                if (currentConfig.activityDataSource != ActivityDataSource.DEVICE_SENSOR) return
                 viewModelScope.launch {
                     val activity = ActivityTracker.recordLiveSensorCounter(app, configRepository, rawCounter)
                     _uiState.update { state ->
                         val currentSnap = state.snapshot ?: return@update state
                         state.copy(snapshot = currentSnap.copy(activity = activity))
                     }
-                    WidgetUpdater.updateFitnessWidgets(app)
+                    withContext(Dispatchers.IO) {
+                        WidgetUpdater.pushFitnessSnapshotToWidgets(app, activity, currentConfig)
+                    }
                 }
             }
 
@@ -109,9 +117,36 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
 
     private fun observeConfig() {
         viewModelScope.launch {
+            var previousConfig: WidgetConfig? = null
             configRepository.configFlow.collect { config ->
+                val prev = previousConfig
+                previousConfig = config
+                hasLoadedInitialConfig = true
+
                 _uiState.update { it.copy(config = config) }
-                refreshNow(requestFreshLocation = false, pushToWidgets = true)
+
+                val dataSourceChanged = prev != null && prev.activityDataSource != config.activityDataSource
+                val locationOverrideChanged = prev != null && (
+                    prev.manualCityName != config.manualCityName ||
+                        prev.manualLatitude != config.manualLatitude ||
+                        prev.manualLongitude != config.manualLongitude
+                    )
+                val currentSnapshot = _uiState.value.snapshot
+
+                if (prev == null || currentSnapshot == null || dataSourceChanged || locationOverrideChanged) {
+                    refreshNow(
+                        requestFreshLocation = false,
+                        pushToWidgets = true,
+                        forceActivityRefresh = prev == null || dataSourceChanged
+                    )
+                } else {
+                    // Pure appearance, layout, or unit update (including 3x1 Metric Icon Accents,
+                    // surface, typography, and distance units): re-render home widgets immediately
+                    // from the current snapshot without re-querying Health Connect.
+                    withContext(Dispatchers.IO) {
+                        WidgetUpdater.pushSnapshotToWidgets(getApplication(), currentSnapshot, config)
+                    }
+                }
             }
         }
     }
@@ -128,8 +163,14 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     private fun startLiveTelemetryLoop() {
         viewModelScope.launch {
             while (isActive) {
+                delay(2500L)
+                if (!hasLoadedInitialConfig) continue
                 val cfg = _uiState.value.config
-                val snapshot = telemetryReader.captureSnapshot(cfg, requestFreshLocation = false)
+                val snapshot = telemetryReader.captureSnapshot(
+                    config = cfg,
+                    requestFreshLocation = false,
+                    forceActivityRefresh = false
+                )
                 val count = queryActiveWidgetCount()
                 _uiState.update {
                     it.copy(
@@ -137,7 +178,6 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
                         activeWidgetCount = count
                     )
                 }
-                delay(2500L)
             }
         }
     }
@@ -150,11 +190,37 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
         return hudIds.size + fitnessIds.size
     }
 
-    fun refreshNow(requestFreshLocation: Boolean = true, pushToWidgets: Boolean = true) {
+    fun onAppResumed() {
+        if (!hasHandledFirstResume) {
+            hasHandledFirstResume = true
+            return
+        }
+        if (!hasLoadedInitialConfig) return
+        if (_uiState.value.config.activityDataSource == ActivityDataSource.HEALTH_CONNECT) {
+            refreshNow(
+                requestFreshLocation = false,
+                pushToWidgets = true,
+                forceActivityRefresh = true
+            )
+        }
+    }
+
+    fun refreshNow(
+        requestFreshLocation: Boolean = true,
+        pushToWidgets: Boolean = true,
+        forceActivityRefresh: Boolean = false
+    ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
+            if (forceActivityRefresh) {
+                HealthConnectReader.invalidateCache()
+            }
             val cfg = configRepository.getConfig()
-            val snapshot = telemetryReader.captureSnapshot(cfg, requestFreshLocation)
+            val snapshot = telemetryReader.captureSnapshot(
+                config = cfg,
+                requestFreshLocation = requestFreshLocation,
+                forceActivityRefresh = forceActivityRefresh
+            )
             val count = queryActiveWidgetCount()
             _uiState.update {
                 it.copy(
@@ -164,7 +230,9 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
             if (pushToWidgets) {
-                WidgetUpdater.updateAllWidgets(getApplication(), requestFreshLocation = false)
+                withContext(Dispatchers.IO) {
+                    WidgetUpdater.pushSnapshotToWidgets(getApplication(), snapshot, cfg)
+                }
             }
         }
     }
@@ -188,7 +256,7 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     fun onActivityPermissionResult(granted: Boolean) {
         if (granted) {
             registerLiveStepSensor()
-            refreshNow(requestFreshLocation = false, pushToWidgets = true)
+            refreshNow(requestFreshLocation = false, pushToWidgets = true, forceActivityRefresh = true)
             _uiState.update {
                 it.copy(statusBanner = "Device step sensor enabled for your 3×1 Activity widget.")
             }
@@ -202,7 +270,8 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     fun onHealthConnectPermissionsResult(grantedPermissions: Set<String>) {
         val hasCore = grantedPermissions.any { it in HealthConnectReader.FOREGROUND_PERMISSIONS }
         val hasBg = HealthConnectReader.READ_BACKGROUND_PERMISSION in grantedPermissions
-        refreshNow(requestFreshLocation = false, pushToWidgets = true)
+        HealthConnectReader.invalidateCache()
+        refreshNow(requestFreshLocation = false, pushToWidgets = true, forceActivityRefresh = true)
         val message = when {
             hasCore && hasBg -> "Health Connect linked with background widget sync."
             hasCore -> "Health Connect connected for your 3×1 Activity widget."
@@ -231,7 +300,6 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
                         statusBanner = "City pinned to $name"
                     )
                 }
-                WidgetUpdater.updateAllWidgets(getApplication(), requestFreshLocation = false)
                 onSuccess()
             } else {
                 _uiState.update {
@@ -304,7 +372,6 @@ class AuraHudViewModel(application: Application) : AndroidViewModel(application)
     private fun updateConfigAndWidgets(transform: (WidgetConfig) -> WidgetConfig) {
         viewModelScope.launch {
             configRepository.updateConfig(transform)
-            WidgetUpdater.updateAllWidgets(getApplication(), requestFreshLocation = false)
         }
     }
 }
